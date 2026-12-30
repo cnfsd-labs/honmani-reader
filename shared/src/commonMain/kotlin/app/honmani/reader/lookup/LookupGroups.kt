@@ -301,8 +301,10 @@ object LookupGroups {
      * from the first dictionary that labels them, are particles, auxiliaries, the copula or
      * conjunctions, and none is a noun, verb, adjective or adverb. Jitendex writes the classes
      * out ("particle"), JMdict as codes ("prt"). Unlabelled words are not grammar words.
+     * Nor is one kana found as a form of a word (い of 勧まない, as いる) a word met: it is what is left of one not found.
      */
     fun isGrammarWord(group: LookupGroup): Boolean {
+        if (group.inflections.isNotEmpty() && group.source.length == 1 && group.source[0] in 'ぁ'..'ヿ') return true
         val tags = group.sections.firstNotNullOfOrNull { section ->
             section.lines.firstOrNull()?.items?.filterIsInstance<GlossItem.Tag>()?.map { it.text }?.ifEmpty { null }
         } ?: return false

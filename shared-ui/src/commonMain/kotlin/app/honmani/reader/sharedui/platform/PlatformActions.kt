@@ -76,6 +76,9 @@ interface PlatformActions {
     /** Mihon with its search over all sources filled in with [query]; just opened if this version has no such search. */
     fun searchInMihon(query: String): Boolean = openMihonApp()
 
+    /** Mihon with its page for restoring [backup]; the app that wrote [ownBackupName], if it is there. False if none takes it. */
+    fun sendProgressToMihon(backup: File, ownBackupName: String): Boolean = false
+
     fun keepScreenOn(on: Boolean)
 
     /** The clock and the navigation bar around the app; while hidden, a swipe from the edge shows them for a moment. */

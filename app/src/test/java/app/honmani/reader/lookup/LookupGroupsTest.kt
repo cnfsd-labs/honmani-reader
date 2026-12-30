@@ -205,6 +205,10 @@ class LookupGroupsTest {
         assertEquals(false, LookupGroups.isGrammarWord(group("noun (common) (futsuumeishi)")))
         assertEquals(false, LookupGroups.isGrammarWord(group("noun", "particle")))
         assertEquals(false, LookupGroups.isGrammarWord(group("adv", "prt")))
+        // い of a word not found, taken for いる.
+        val rest = group("v1").copy(expression = "いる", reading = "いる", source = "い", inflections = listOf(Inflection.STEM))
+        assertEquals(true, LookupGroups.isGrammarWord(rest))
+        assertEquals(false, LookupGroups.isGrammarWord(rest.copy(source = "いた")))
         assertEquals(false, LookupGroups.isGrammarWord(group()))
     }
 

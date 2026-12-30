@@ -76,6 +76,7 @@ object SentenceContext {
     private val AFTER_MUST_NOT = listOf("ては", "では", "ちゃ", "じゃ")
     private val VERB_AFTER_STEM = listOf("始め", "はじめ", "続け", "つづけ", "終わ", "終え", "過ぎ", "すぎ", "直し", "直す", "切っ", "切れ", "ながら", "かけ", "まく", "出し", "出す")
     private val HONORIFICS = listOf("さん", "くん", "君", "ちゃん", "様", "さま", "殿", "氏", "先生", "先輩")
+    private const val NAME_ENDS = "吉作雄郎助蔵夫彦"
     private val FEELINGS = listOf("懸念", "疑問", "疑い", "不安", "希望", "夢", "感情", "感", "思い", "想い", "恨み", "憧れ", "興味", "関心", "好意", "敵意", "殺意", "不満", "幻想", "憎しみ", "念")
 
     /** [result] of a lookup at [offset] of [sentence]. */
@@ -84,7 +85,8 @@ object SentenceContext {
         // Only what stands before in the same sentence.
         val before = sentence.take(offset).takeLastWhile { it !in SENTENCE_ENDS || it == 'ー' }
         val rest = sentence.substring(offset)
-        val ordered = result.copy(entries = reordered(hurts(wordNotParticle(result.entries, sentence, offset), sentence, offset), before, rest))
+        val known = reordered(hurts(wordNotParticle(result.entries, sentence, offset), sentence, offset), before, rest)
+        val ordered = result.copy(entries = Homophones.meant(known, sentence, offset))
         val first = ordered.entries.first()
         val note = note(first, before, rest.drop(first.source.length), rest)
         // って and そう stand for themselves then, also where a longer entry was found.
@@ -129,6 +131,11 @@ object SentenceContext {
             rest.startsWith("までに") -> shorter("までに")
             rest.startsWith("マジで") -> shorter("マジで")
             source == "ないか" && last != null && last in "がはも" -> shorter("ない")
+            // どこへいってた, 物をもとめる, 返事をして, それがきらきら, 人にものをもらう: a particle and the word after it.
+            source == "へい" && HE_IKU.any(rest::startsWith) || source == "へいこう" && after.startsWith("と") -> shorter("へ")
+            source == "をも" && after.startsWith("と") || source == "をして" -> shorter("を")
+            source == "それが" && (last != null || !after.startsWith("、")) -> shorter("それ")
+            source in setOf("ものを", "もので") && after.isNotEmpty() && after.first() !in SENTENCE_ENDS -> shorter("もの")
             source == "ちゃんと" && last != null && last !in NOT_NOUN && listOf("いう", "言").any(after::startsWith) -> shorter("ちゃん")
             source == "来た" && before.isNotEmpty() -> prefer { it.term.expression == "来る" }
             source == "何" && after.firstOrNull()?.let { it in COUNTERS || it in MORE_COUNTERS } == true -> word("何", "なん")
@@ -138,7 +145,7 @@ object SentenceContext {
             source == "いいか" && last == 'ば' -> shorter("いい")
             source == "そうとも" && listOf("言", "い", "思", "限", "な").any(after::startsWith) -> shorter("そう")
             source.startsWith("がさ") && last != null -> shorter("が")
-            source.startsWith("について") && after.firstOrNull()?.let { it in "いこきけっ行" } == true && !after.startsWith("いつ") -> shorter("に")
+            source.startsWith("について") && after.firstOrNull()?.let { it in "いこきけっ行歩" } == true && !after.startsWith("いつ") -> shorter("に")
             source == "は" && last == 'を' -> prefer { it.source.length > 1 && it.term.expression in WEARS } ?: prefer { it.source.length > 1 && it.term.rules.isNotEmpty() }
             // 発生し、: no particle.
             source == "し" && last != null && (JapaneseText.isKanji(last.code) || JapaneseText.containsKatakana(last.toString())) -> prefer { it.source == "し" && it.term.expression == "する" }
@@ -255,6 +262,8 @@ object SentenceContext {
     private fun nameNote(best: LookupEntry, before: String, rest: String): SentenceNote? {
         if (before.lastOrNull()?.let { JapaneseText.isKanji(it.code) } == true) return null
         val run = rest.takeWhile { JapaneseText.isKanji(it.code) }
+        // 孝吉が, 杉作と
+        if (run.length == 2 && run[1] in NAME_ENDS && best.source.length == 1) return SentenceNote.NAME
         val name = HONORIFICS.firstOrNull { run.endsWith(it) }?.let(run::removeSuffix) ?: run.takeIf { HONORIFICS.any(rest.drop(run.length)::startsWith) } ?: return null
         return SentenceNote.NAME.takeIf { name.length in 2..3 && best.source.length < name.length }
     }
@@ -280,6 +289,7 @@ object SentenceContext {
     private val HURTS = listOf("いたい", "いたく", "いたか")
     private val WEARS = setOf("履く", "穿く")
     private val WHERE = listOf("どっか", "どこか", "どこ", "に", "へ")
+    private val HE_IKU = listOf("へいっ", "へいく", "へいき", "へいこ", "へいけ", "へいか")
     private val JOBS = listOf("会社", "仕事", "学校", "部", "バイト", "職", "店")
     private val RAIN = listOf("雨", "雪", "霰", "雹", "みぞれ", "あめ", "ゆき")
     private val MONO = listOf("もんだ", "もんじゃ", "もんです", "もんでしょ", "もんな")

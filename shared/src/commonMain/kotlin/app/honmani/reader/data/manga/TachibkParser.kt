@@ -4,6 +4,7 @@ import app.honmani.reader.data.BoundedInputStream
 import app.honmani.reader.data.readBytesAtMost
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.io.PushbackInputStream
 import java.util.zip.GZIPInputStream
 
@@ -59,20 +60,17 @@ data class TachibkManga(
  */
 object TachibkParser {
     const val MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024
-    private const val MAX_DEPTH = 8
-
-    private const val WIRE_VARINT = 0
-    private const val WIRE_FIXED64 = 1
-    private const val WIRE_LENGTH_DELIMITED = 2
-    private const val WIRE_FIXED32 = 5
 
     /** Parses a GZIP-compressed (or raw protobuf) `.tachibk` stream with bounded inflation. */
-    fun parse(input: InputStream, maxBytes: Int = MAX_DECOMPRESSED_BYTES): TachibkBackup {
+    fun parse(input: InputStream, maxBytes: Int = MAX_DECOMPRESSED_BYTES): TachibkBackup = parseProtobuf(inflate(input, maxBytes))
+
+    /** The raw protobuf bytes of a backup. */
+    internal fun inflate(input: InputStream, maxBytes: Int = MAX_DECOMPRESSED_BYTES): ByteArray {
         val pushback = PushbackInputStream(input, 2)
         val header = ByteArray(2)
         val headerLen = pushback.read(header)
         if (headerLen <= 0) {
-            return TachibkBackup(emptyList(), emptyList())
+            return ByteArray(0)
         }
         pushback.unread(header, 0, headerLen)
 
@@ -80,14 +78,13 @@ object TachibkParser {
             (header[0].toInt() and 0xFF) == 0x1F &&
             (header[1].toInt() and 0xFF) == 0x8B
 
-        val payload = if (isGzip) {
+        return if (isGzip) {
             GZIPInputStream(pushback).use { gzip ->
                 BoundedInputStream(gzip, maxBytes.toLong()).readBytesAtMost(maxBytes)
             }
         } else {
             BoundedInputStream(pushback, maxBytes.toLong()).readBytesAtMost(maxBytes)
         }
-        return parseProtobuf(payload)
     }
 
     /** Parses a GZIP-compressed or raw protobuf byte array. */
@@ -96,7 +93,7 @@ object TachibkParser {
 
     /** Parses raw (uncompressed) protobuf bytes of a Mihon `Backup` message. */
     fun parseProtobuf(bytes: ByteArray): TachibkBackup {
-        val reader = ProtoReader(bytes, 0, bytes.size, depth = 0)
+        val reader = ProtoReader(bytes)
         val mangaList = ArrayList<TachibkManga>()
         val sourceList = ArrayList<TachibkSource>()
         val categoryList = ArrayList<TachibkCategory>()
@@ -137,7 +134,7 @@ object TachibkParser {
         return TachibkCategory(name, order)
     }
 
-    private fun parseSource(reader: ProtoReader): TachibkSource {
+    internal fun parseSource(reader: ProtoReader): TachibkSource {
         var sourceId = 0L
         var name = ""
         while (!reader.isAtEnd()) {
@@ -156,7 +153,7 @@ object TachibkParser {
         return TachibkSource(sourceId = sourceId, name = name)
     }
 
-    private fun parseManga(reader: ProtoReader): TachibkManga {
+    internal fun parseManga(reader: ProtoReader): TachibkManga {
         var source = 0L
         var url = ""
         var title = ""
@@ -199,7 +196,7 @@ object TachibkParser {
         )
     }
 
-    private fun parseChapter(reader: ProtoReader): TachibkChapter {
+    internal fun parseChapter(reader: ProtoReader): TachibkChapter {
         var url = ""
         var name = ""
         var read = false
@@ -257,79 +254,105 @@ object TachibkParser {
         }
         return TachibkHistory(url = url, lastRead = lastRead, readDuration = readDuration)
     }
+}
 
-    private class ProtoReader(
-        private val data: ByteArray,
-        private var pos: Int,
-        private val limit: Int,
-        private val depth: Int,
-    ) {
-        fun isAtEnd(): Boolean = pos >= limit
+private const val MAX_DEPTH = 8
+private const val WIRE_VARINT = 0
+private const val WIRE_FIXED64 = 1
+private const val WIRE_LENGTH_DELIMITED = 2
+private const val WIRE_FIXED32 = 5
 
-        fun readVarint(): Long {
-            var result = 0L
-            var shift = 0
-            while (shift < 64) {
-                if (pos >= limit) throw IOException("Truncated protobuf varint")
-                val b = data[pos++].toInt()
-                result = result or ((b.toLong() and 0x7FL) shl shift)
-                if ((b and 0x80) == 0) return result
-                shift += 7
+/** Reads the protobuf wire format field by field. */
+internal class ProtoReader(
+    private val data: ByteArray,
+    private var pos: Int = 0,
+    private val limit: Int = data.size,
+    private val depth: Int = 0,
+) {
+    /** A field as it stands, from its tag to its end; [message] is where its content begins if it has a length. */
+    class Field(val number: Int, val start: Int, val end: Int, val message: Int?)
+
+    fun isAtEnd(): Boolean = pos >= limit
+
+    /** The next field, without reading what is in it. */
+    fun nextField(): Field {
+        val start = pos
+        val tag = readVarint()
+        val wireType = (tag and 0x07L).toInt()
+        val message = if (wireType == WIRE_LENGTH_DELIMITED) readLength().let { length -> pos.also { pos += length } } else null.also { skipField(wireType) }
+        return Field((tag ushr 3).toInt(), start, pos, message)
+    }
+
+    fun messageOf(field: Field): ProtoReader {
+        if (depth >= MAX_DEPTH) throw IOException("Protobuf nesting exceeds maximum depth ($MAX_DEPTH)")
+        return ProtoReader(data, field.message ?: field.end, field.end, depth + 1)
+    }
+
+    fun copy(field: Field, out: OutputStream) = out.write(data, field.start, field.end - field.start)
+
+    fun readVarint(): Long {
+        var result = 0L
+        var shift = 0
+        while (shift < 64) {
+            if (pos >= limit) throw IOException("Truncated protobuf varint")
+            val b = data[pos++].toInt()
+            result = result or ((b.toLong() and 0x7FL) shl shift)
+            if ((b and 0x80) == 0) return result
+            shift += 7
+        }
+        throw IOException("Malformed protobuf varint (> 10 bytes)")
+    }
+
+    fun readFixed32(): Int {
+        if (pos + 4 > limit) throw IOException("Truncated protobuf fixed32")
+        val b0 = data[pos++].toInt() and 0xFF
+        val b1 = data[pos++].toInt() and 0xFF
+        val b2 = data[pos++].toInt() and 0xFF
+        val b3 = data[pos++].toInt() and 0xFF
+        return b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
+    }
+
+    fun readFloat(): Float = Float.fromBits(readFixed32())
+
+    fun readLength(): Int {
+        val raw = readVarint()
+        if (raw < 0 || raw > (limit - pos).toLong()) {
+            throw IOException("Invalid protobuf length-delimited size: $raw")
+        }
+        return raw.toInt()
+    }
+
+    fun readString(): String {
+        val len = readLength()
+        val str = String(data, pos, len, Charsets.UTF_8)
+        pos += len
+        return str
+    }
+
+    fun readSubMessage(): ProtoReader {
+        if (depth >= MAX_DEPTH) throw IOException("Protobuf nesting exceeds maximum depth ($MAX_DEPTH)")
+        val len = readLength()
+        val start = pos
+        pos += len
+        return ProtoReader(data, start, start + len, depth + 1)
+    }
+
+    fun skipField(wireType: Int) {
+        when (wireType) {
+            WIRE_VARINT -> readVarint()
+            WIRE_FIXED64 -> {
+                if (pos + 8 > limit) throw IOException("Truncated protobuf fixed64")
+                pos += 8
             }
-            throw IOException("Malformed protobuf varint (> 10 bytes)")
-        }
-
-        fun readFixed32(): Int {
-            if (pos + 4 > limit) throw IOException("Truncated protobuf fixed32")
-            val b0 = data[pos++].toInt() and 0xFF
-            val b1 = data[pos++].toInt() and 0xFF
-            val b2 = data[pos++].toInt() and 0xFF
-            val b3 = data[pos++].toInt() and 0xFF
-            return b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
-        }
-
-        fun readFloat(): Float = Float.fromBits(readFixed32())
-
-        fun readLength(): Int {
-            val raw = readVarint()
-            if (raw < 0 || raw > (limit - pos).toLong()) {
-                throw IOException("Invalid protobuf length-delimited size: $raw")
+            WIRE_LENGTH_DELIMITED -> {
+                val len = readLength()
+                pos += len
             }
-            return raw.toInt()
-        }
-
-        fun readString(): String {
-            val len = readLength()
-            val str = String(data, pos, len, Charsets.UTF_8)
-            pos += len
-            return str
-        }
-
-        fun readSubMessage(): ProtoReader {
-            if (depth >= MAX_DEPTH) throw IOException("Protobuf nesting exceeds maximum depth ($MAX_DEPTH)")
-            val len = readLength()
-            val start = pos
-            pos += len
-            return ProtoReader(data, start, start + len, depth + 1)
-        }
-
-        fun skipField(wireType: Int) {
-            when (wireType) {
-                WIRE_VARINT -> readVarint()
-                WIRE_FIXED64 -> {
-                    if (pos + 8 > limit) throw IOException("Truncated protobuf fixed64")
-                    pos += 8
-                }
-                WIRE_LENGTH_DELIMITED -> {
-                    val len = readLength()
-                    pos += len
-                }
-                WIRE_FIXED32 -> {
-                    if (pos + 4 > limit) throw IOException("Truncated protobuf fixed32")
-                    pos += 4
-                }
-                else -> throw IOException("Unsupported protobuf wire type: $wireType")
+            WIRE_FIXED32 -> {
+                if (pos + 4 > limit) throw IOException("Truncated protobuf fixed32")
+                pos += 4
             }
+            else -> throw IOException("Unsupported protobuf wire type: $wireType")
         }
     }
 }

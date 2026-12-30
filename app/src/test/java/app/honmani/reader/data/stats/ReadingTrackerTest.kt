@@ -481,6 +481,21 @@ class ReadingTrackerTest {
     }
 
     @Test
+    fun theFirstPagesOfANewBookCount() = runTest {
+        val tracker = tracker()
+        tracker.setForeground(true)
+        tracker.setVisible(true)
+        tracker.setBook(9)
+        minutes(1)
+        tracker.onPage(9, 225)
+        advanceUntilIdle()
+        minutes(1)
+        tracker.onPage(9, 430)
+        advanceUntilIdle()
+        assertEquals(430L, store.characters[9L to DAY])
+    }
+
+    @Test
     fun aJumpInANewBook_isNotReading() = runTest {
         val tracker = tracker()
         tracker.setForeground(true)

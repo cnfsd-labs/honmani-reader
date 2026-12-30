@@ -536,7 +536,7 @@ abstract class HonmaniContainer {
         ReviewScope.Due, ReviewScope.DueOnly -> null
         ReviewScope.ThisBook -> openBook()?.let { bookFilter(it) } ?: ReviewFilter { false }
         is ReviewScope.Book -> bookDao.find(scope.id)?.let { bookFilter(it) } ?: ReviewFilter { false }
-        is ReviewScope.Deck -> deckStore.all().firstOrNull { it.id == scope.id }?.let { deck ->
+        is ReviewScope.Deck -> deckStore.all().let { decks -> decks.firstOrNull { it.id == scope.id } ?: decks.firstOrNull { it.name == scope.name } }?.let { deck ->
             ReviewFilter(score = { word -> deck.place(word)?.let { -it.toDouble() } ?: Double.NEGATIVE_INFINITY }, decks = true, early = false) {
                 deck.card(WordRepository.key(it.expression, it.reading)) != null
             }

@@ -31,6 +31,8 @@ data class LookupEntry(
     val matchedExpression: Boolean,
     /** True if the book's furigana over [source] gives this entry's reading. */
     val matchesFurigana: Boolean = false,
+    /** True if [source] has kana where the dictionary has kanji (日よう日). */
+    val mixedSpelling: Boolean = false,
 )
 
 /** How common a word is according to one frequency dictionary. */
@@ -124,6 +126,8 @@ class DictionaryLookup(
     /** Where the words of a text end ([app.honmani.reader.data.words.WordMarker.wordEnds]); empty: not known now. */
     private val wordEnds: suspend (String) -> List<Int> = { emptyList() },
 ) {
+    private val mixedSpelling = MixedSpelling(termDao)
+
     private data class Candidate(
         val source: String,
         val deinflection: Deinflection,
@@ -364,6 +368,24 @@ class DictionaryLookup(
         val kanjiEnd = leadingKanjiEnd(text)
         if (kanjiEnd > 0 && (matched.maxOfOrNull { it.source.length } ?: 0) <= kanjiEnd) {
             matched = (matched + match(candidates(text, maxLength, dropKanaAt = kanjiEnd))).distinctBy { it.term.id }
+        }
+        // 日よう日, きょ年: only where nothing spelled so was found.
+        val kanjiRun = text.takeWhile { JapaneseText.isKanji(it.code) }.length
+        val reach = if (kanjiRun > 0) kanjiRun else text.takeWhile(JapaneseText::isHiragana).length
+        if (maxLength > reach && matched.none { it.source.length > reach && it.term.id !in altered }) {
+            val readings = matched.filter { it.source.length == kanjiRun }.mapTo(LinkedHashSet()) { it.term.reading }
+            val spelled = mixedSpelling.at(text, readings).filter { it.length <= maxLength }
+            if (spelled.isNotEmpty()) {
+                val lengths = spelled.associate { it.id to it.length }
+                matched = matched + termDao.findByIds(lengths.keys.toList()).mapNotNull { term ->
+                    val dictionary = dictionaries[term.dictionaryId] ?: return@mapNotNull null
+                    val length = lengths.getValue(term.id)
+                    // 日よう日《び》: furigana over the kanji that are left.
+                    val over = ruby.filter { it.start < length }
+                    if (over.any { it.end > length || it.reading !in term.reading }) return@mapNotNull null
+                    LookupEntry(term, dictionary, text.take(length), emptyList(), matchedExpression = false, matchesFurigana = over.isNotEmpty(), mixedSpelling = true)
+                }
+            }
         }
         var (entries, pointers, notDerived) = resolved(matched)
         // Furigana that is no reading of the word as written names the word meant: 宅 read うち

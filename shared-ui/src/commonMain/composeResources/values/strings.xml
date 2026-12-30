@@ -3005,6 +3005,15 @@
         <item quantity="one">%1$d manga found</item>
         <item quantity="other">%1$d manga found</item>
     </plurals>
+    <string name="manga_to_mihon">Send progress to Mihon</string>
+    <string name="manga_to_mihon_details">Marks there what you read here</string>
+    <plurals name="manga_to_mihon_count">
+        <item quantity="one">One chapter is further here than in Mihon’s backup of %2$s.</item>
+        <item quantity="other">%1$d chapters are further here than in Mihon’s backup of %2$s.</item>
+    </plurals>
+    <string name="manga_to_mihon_message">Mihon opens on its page for restoring a backup: tap “Restore” there. Only these chapters move forward; everything else in Mihon stays as it is.</string>
+    <string name="manga_to_mihon_nothing">Mihon’s backup of %1$s already has everything you read here.</string>
+    <string name="manga_to_mihon_unreadable">Mihon’s backup could not be read.</string>
     <string name="manga_ahead_title">Mihon is further ahead</string>
     <plurals name="manga_ahead_read">
         <item quantity="one">%1$d chapter you read there is not marked here yet.</item>

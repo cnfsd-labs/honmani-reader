@@ -246,6 +246,7 @@ class TtuLibrary(
         val current = page.value ?: return
         detach()
         val hit = Json.encodeToString(buildJsonObject {
+            put("id", ttuId)
             put("before", before)
             put("match", match)
         })

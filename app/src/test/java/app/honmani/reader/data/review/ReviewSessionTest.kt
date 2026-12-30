@@ -289,6 +289,18 @@ class ReviewSessionTest {
     }
 
     @Test
+    fun aFirstPassIsNotTakenBackOnceItsWordIsLeftOutOfTheReviews() = runTest {
+        repeat(4) { word("字$it") }
+        fun session() = ReviewSession(reviews, words, newPerDay = 10, newTwice = true)
+        val left = session().also { it.start() }
+        val passed = left.current!!.word.id
+        left.answer(Grade.GOOD)
+        assertTrue(session().also { it.start(); it.follow(left) }.canUndo)
+        words.setIgnored(passed, true)
+        assertFalse(session().also { it.start(); it.follow(left) }.canUndo)
+    }
+
+    @Test
     fun undoStopsAtACardThatWasChangedSince() = runTest {
         val id = dueWord("猫")
         dueWord("犬")

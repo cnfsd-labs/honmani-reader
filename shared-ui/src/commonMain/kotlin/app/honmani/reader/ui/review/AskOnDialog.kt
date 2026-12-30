@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.review
 
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,7 +23,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun AskOnDialog(onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     // The calendar counts its days in UTC.
-    val tomorrow = remember { LocalDate.now().plusDays(1) }
+    val clock = LocalHonmaniContainer.current.dayClock
+    val tomorrow = remember { clock.today().plusDays(1) }
     val from = remember(tomorrow) { tomorrow.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = from,

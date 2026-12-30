@@ -23,6 +23,9 @@ object ReviewRules {
     const val DUE_ISH = 0.9
 
     const val DAY_MS = 86_400_000L
+
+    /** Days between two reviews of one day, at most: [Fsrs.next] takes less than a day for that. */
+    private const val SAME_DAY = 0.99
     const val AGAIN_DELAY_MS = 10 * 60_000L
     const val DEFAULT_KNOWN_AFTER_DAYS = 21
 
@@ -62,10 +65,13 @@ object ReviewRules {
     ): ReviewCardEntity {
         val reviewed = card.stability > 0 && card.lastReviewAt != null
         val memory = if (reviewed) {
+            // By the day, as cards are due: asked late last night and early this morning is a day apart.
+            val apart = (now - card.lastReviewAt!!) / DAY_MS.toDouble()
+            val sameDay = startOfDay(now, zone, 0, startHour) == startOfDay(card.lastReviewAt, zone, 0, startHour)
             Fsrs.next(
                 Memory(card.stability, card.difficulty),
                 grade,
-                (now - card.lastReviewAt!!) / DAY_MS.toDouble(),
+                if (sameDay) apart.coerceAtMost(SAME_DAY) else apart.coerceAtLeast(1.0),
                 schedule.weights,
             )
         } else {

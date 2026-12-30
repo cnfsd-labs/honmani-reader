@@ -505,6 +505,30 @@ class ReviewRepositoryTest {
     }
 
     @Test
+    fun aCardCarriedOverFromAnkiIsNoNewWordOnItsFirstReviewHere() = runTest {
+        val dao = database.reviewDao()
+        val id = word("carried")
+        dao.insertLogRow(ReviewLogEntity(wordId = id, at = now, grade = 3, elapsedDays = 12.5))
+        assertEquals(0, dao.firstReviewsSince(now - 1_000))
+        assertEquals(1, dao.carriedReviewCountSince(now - 1_000))
+        assertEquals(listOf(ReviewedToday(id, carried = true)), dao.reviewedSince(now - 1_000))
+    }
+
+    @Test
+    fun aWordMarkedKnownBeforeItsFirstReviewIsNoLongerAsked_butOneStartedOverIs() = runTest {
+        val dao = database.reviewDao()
+        val untouched = word("猫")
+        repository.introduce(untouched)
+        val again = word("犬")
+        repository.introduce(again)
+        repository.record(again, Grade.GOOD)
+        for (id in listOf(untouched, again)) database.wordDao().markLearned(id, now)
+        repository.startOver(listOf(again))
+        assertEquals(listOf("犬"), dao.newCards(now, 10).map { it.word.expression })
+        assertEquals(1, dao.observeNewCardCount(now).first())
+    }
+
+    @Test
     fun aWordCountsAsNewOnlyOnTheDayOfItsFirstReview() = runTest {
         val dao = database.reviewDao()
         suspend fun reviewed(expression: String, vararg at: Long) {

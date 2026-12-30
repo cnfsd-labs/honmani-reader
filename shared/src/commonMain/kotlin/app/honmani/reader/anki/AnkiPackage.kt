@@ -1,5 +1,6 @@
 package app.honmani.reader.anki
 
+import app.honmani.reader.data.time.DayClock
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import app.honmani.reader.data.review.Fsrs
@@ -209,7 +210,7 @@ object AnkiPackage {
         (notes.mapNotNull { note -> note.progress?.due } + day(Instant.ofEpochMilli(now), zone)).min()
 
     /** The day in Anki, which lasts until four in the morning. */
-    private fun day(time: Instant, zone: ZoneId): LocalDate = time.atZone(zone).minusHours(DAY_START_HOUR.toLong()).toLocalDate()
+    private fun day(time: Instant, zone: ZoneId): LocalDate = DayClock.date(time.toEpochMilli(), zone, DAY_START_HOUR)
 
     /** Days from the last review to the next: Anki takes the last review's day from it. */
     private fun interval(progress: CardProgress, zone: ZoneId): Long =

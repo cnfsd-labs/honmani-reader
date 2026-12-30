@@ -57,7 +57,7 @@ is not kept. A word you look up in it is saved with its sentence, like one from 
 Honmani reads manga folders you choose where they are: it asks for no access to all files and keeps no copy of the chapters
 (a single `.cbz` or PDF you import is copied). It keeps a small cover per series and the text it recognised in speech bubbles, so a page
 is not read twice. A Mihon backup (`.tachibk`) in a chosen folder is read on your device only, to take over how far you have
-read. Honmani's backups and sync files hold the progress and titles of your manga, never pictures or recognised text.
+read. "Send progress to Mihon" makes a small file of the chapters you read and hands it to Mihon on the same device, only when you tap it. Honmani's backups and sync files hold the progress and titles of your manga, never pictures or recognised text.
 
 ### Windows
 

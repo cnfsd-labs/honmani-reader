@@ -90,7 +90,7 @@ class BackupViewModel(
         } catch (_: TtuLibraryException) {
             null
         }
-        val backup = container.backup.export(readerSettings)
+        val backup = withContext(Dispatchers.Default) { container.backup.export(readerSettings) }
         withContext(Dispatchers.IO) {
             writeViaTemporaryFile(
                 temporary = File(container.cacheDir, "backup-export.zip"),
@@ -153,7 +153,7 @@ class BackupViewModel(
      */
     private suspend fun restore(backup: BackupFile): BackupState = withContext(NonCancellable) {
         val summary = try {
-            container.backup.restore(backup)
+            withContext(Dispatchers.Default) { container.backup.restore(backup) }
         } finally {
             // Also after a failed step: the settings that did come back are in the preferences.
             reloadSettings()

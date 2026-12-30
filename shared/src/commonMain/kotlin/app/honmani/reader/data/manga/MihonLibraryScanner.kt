@@ -122,7 +122,11 @@ data class ScannedMangaChapter(
     val comicInfo: ComicInfo? = null,
     /** The date of its file or folder; 0 if the folder doesn't say. */
     val modified: Long = 0L,
-)
+    /** The key it has where chapter numbers start again in each volume. */
+    val nameKey: String? = null,
+) {
+    fun byName() = copy(canonicalChapterKey = nameKey ?: canonicalChapterKey, chapterNumber = null)
+}
 
 /** One discovered series inside a watched manga tree. */
 data class ScannedMangaSeries(
@@ -494,7 +498,7 @@ object MihonLibraryScanner {
                         canonicalChapterKey = canonicalKey,
                         title = title,
                         chapterNumber = chapterNumber,
-                        volume = comicInfo?.volume,
+                        volume = comicInfo?.volume?.trim()?.ifEmpty { null } ?: MangaChapterKeys.volumeOf(baseName),
                         entryId = entry.id,
                         fileHandle = tree.handleOf(entry.id),
                         isArchive = true,
@@ -525,7 +529,7 @@ object MihonLibraryScanner {
                         canonicalChapterKey = canonicalKey,
                         title = title,
                         chapterNumber = chapterNumber,
-                        volume = comicInfo?.volume,
+                        volume = comicInfo?.volume?.trim()?.ifEmpty { null } ?: MangaChapterKeys.volumeOf(entry.name),
                         entryId = entry.id,
                         fileHandle = tree.handleOf(entry.id),
                         isArchive = false,
@@ -576,24 +580,21 @@ object MihonLibraryScanner {
 
     /**
      * Numbers that start again in each volume ("Vol.1 Ch.1", "Vol.2 Ch.1") would give two chapters one key, and
-     * only one would be on the shelf: the later volume's goes by its name instead, after the numbered ones. The same
+     * only one would be on the shelf: the later volumes' go by their names instead, after the numbered ones. The same
      * chapter from two translators stays one.
      */
     private fun apartByVolume(chapters: List<ScannedMangaChapter>, names: Map<String, String>): List<ScannedMangaChapter> {
+        val inOrder = chapters.sortedWith(compareBy(NaturalOrderComparator) { names[it.entryId] ?: it.title })
+            .map { it.copy(nameKey = MangaChapterKeys.canonicalKey(names[it.entryId] ?: it.title, null)) }
         val volumes = HashMap<String, String?>()
-        return chapters.sortedWith(compareBy(NaturalOrderComparator) { names[it.entryId] ?: it.title }).map { chapter ->
-            val name = names[chapter.entryId] ?: chapter.title
-            val volume = chapter.volume?.trim()?.ifEmpty { null } ?: MangaChapterKeys.volumeOf(name)
-            val key = chapter.canonicalChapterKey
-            if (key !in volumes) {
-                volumes[key] = volume
-                chapter
-            } else if (volume != null && volumes[key].let { it != null && it != volume }) {
-                chapter.copy(canonicalChapterKey = MangaChapterKeys.canonicalKey(name, null), chapterNumber = null)
-            } else {
-                chapter
-            }
+        val restarts = inOrder.any { chapter ->
+            val first = volumes.getOrPut(chapter.canonicalChapterKey) { chapter.volume }
+            first != null && chapter.volume != null && first != chapter.volume
         }
+        if (!restarts) return inOrder
+        // All of a later volume, or its chapters would stand apart: some numbered among the first volume's, some by name.
+        val numbered = inOrder.firstNotNullOfOrNull { it.volume }
+        return inOrder.map { if (it.volume == null || it.volume == numbered) it else it.byName() }
     }
 
     private fun collectTachibkInEntries(

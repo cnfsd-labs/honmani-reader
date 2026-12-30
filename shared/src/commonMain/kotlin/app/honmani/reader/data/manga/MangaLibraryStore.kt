@@ -276,7 +276,9 @@ class MangaLibraryStore(
                 addedAt = matchedSeries?.addedAt?.takeIf { it > 0L } ?: scannedSeries.chapters.minOfOrNull(::foundAt) ?: now(),
             )
 
-            for (ch in scannedSeries.chapters) {
+            for (scanned in scannedSeries.chapters) {
+                // Known by its name since the volume before it was here: it stays that chapter when that volume goes.
+                val ch = if (scanned.nameKey != null && (targetSeriesId to scanned.nameKey) in chaptersMap) scanned.byName() else scanned
                 val key = targetSeriesId to ch.canonicalChapterKey
                 seenKeys.add(key)
                 val existing = chaptersMap[key]
@@ -382,7 +384,7 @@ class MangaLibraryStore(
             canonicalChapterKey = canonicalKey,
             title = comicInfo?.title?.takeIf { it.isNotBlank() } ?: chapterTitle,
             chapterNumber = chapterNum,
-            volume = comicInfo?.volume,
+            volume = comicInfo?.volume?.trim()?.ifEmpty { null } ?: MangaChapterKeys.volumeOf(chapterTitle),
         )).copy(
             isDownloaded = true,
             fileHandle = cbzFile.absolutePath,

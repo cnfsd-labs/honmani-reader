@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.app
 
+import app.honmani.reader.ui.anki.rememberCardAccess
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -292,6 +293,11 @@ private fun SharedHonmaniShell(
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
     var awaitReaderShown by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
 
+    val recordingsOffered by container.offerRecordings.collectAsStateWithLifecycle()
+    var askingCardStyle by remember { mutableStateOf(false) }
+    val cardAccess = rememberCardAccess(onAsking = { askingCardStyle = it })
+    // The page is a window of its own above everything drawn here, so it hides while a dialog or a lookup covers it.
+    val pageCovered = recordingsOffered || askingCardStyle || dictionaryRequest.value != null || LocalPlatformActions.current.ankiProblem.value != null
     val readerVisible = openEpub != null &&
         !readerSettingsOpen &&
         syncQuestion == null &&
@@ -678,9 +684,9 @@ private fun SharedHonmaniShell(
                 Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         readerSlot(
-                            readerVisible,
+                            readerVisible && !pageCovered,
                             Modifier.fillMaxSize(),
-                            ::handleBridgeMessage,
+                            { handleBridgeMessage(it) },
                             { fn -> evalJs = fn },
                             { fn -> awaitReaderShown = fn },
                             pageMessages,
@@ -691,6 +697,7 @@ private fun SharedHonmaniShell(
                         SharedLookupPanel(
                             request = lookup,
                             onClose = { activeLookup = null },
+                            whenAnkiReady = cardAccess::whenReady,
                             resolveAiContext = { resolveEpubAiContext(lookup) },
                             onWordFound = { _, length -> markWord(length) },
                             highlights = highlights,
@@ -701,9 +708,9 @@ private fun SharedHonmaniShell(
             } else {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     readerSlot(
-                        readerVisible,
+                        readerVisible && !pageCovered,
                         Modifier.fillMaxSize(),
-                        ::handleBridgeMessage,
+                        { handleBridgeMessage(it) },
                         { fn -> evalJs = fn },
                         { fn -> awaitReaderShown = fn },
                         pageMessages,
@@ -714,6 +721,7 @@ private fun SharedHonmaniShell(
                             SharedLookupPanel(
                                 request = lookup,
                                 onClose = { activeLookup = null },
+                                whenAnkiReady = cardAccess::whenReady,
                                 resolveAiContext = { resolveEpubAiContext(lookup) },
                                 onWordFound = { _, length -> markWord(length) },
                                 highlights = highlights,
@@ -810,7 +818,7 @@ private fun SharedHonmaniShell(
                                     showDictionaries()
                                 }
                                 CompositionLocalProvider(LocalOpenDictionaries provides openDictionaries) {
-                                    SharedLookupPanelForManga(request = req, onClose = onDismiss)
+                                    SharedLookupPanelForManga(request = req, onClose = onDismiss, whenAnkiReady = cardAccess::whenReady)
                                 }
                             },
                             { sid, chKey -> mangaRoute = MangaRoute.Viewer(sid, chKey) },

@@ -41,9 +41,10 @@ class GoogleKeyCheck(
 
     /** Checks the saved key by listing its voices. */
     fun check() {
+        val saved = settings.hasGoogleKey.value
         val key = settings.googleKey() ?: run {
             // It was saved but can no longer be read on this phone: it has to be entered again.
-            if (settings.hasGoogleKey.value) state = KeyCheck.Failed(Res.string.google_key_unreadable)
+            if (saved) state = KeyCheck.Failed(Res.string.google_key_unreadable)
             return
         }
         state = KeyCheck.Checking

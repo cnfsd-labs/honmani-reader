@@ -41,12 +41,27 @@ class MihonLibraryScannerTest {
     @Test
     fun chapterNumbersThatStartAgainInEachVolumeAreAllKept() = runTest {
         val root = tempFolder.newFolder("Restarting")
-        for (name in listOf("Vol.1 Ch.1", "Vol.1 Ch.2", "Vol.2 Ch.1", "Vol.2 Ch.2")) {
+        for (name in listOf("Vol.1 Ch.1", "Vol.1 Ch.2", "Vol.2 Ch.1", "Vol.2 Ch.2", "Vol.2 Ch.3")) {
             writeCbz(File(root, "Series/$name.cbz"), mapOf("1.png" to tinyPngBytes()))
         }
         val chapters = MihonLibraryScanner.scan(FileDocumentTree(root), "wf").series.single().chapters
-        assertEquals(listOf("Vol.1 Ch.1", "Vol.1 Ch.2", "Vol.2 Ch.1", "Vol.2 Ch.2"), chapters.map { it.title })
-        assertEquals(listOf("ch:1", "ch:2", "name:vol.2 ch.1", "name:vol.2 ch.2"), chapters.map { it.canonicalChapterKey })
+        assertEquals(listOf("Vol.1 Ch.1", "Vol.1 Ch.2", "Vol.2 Ch.1", "Vol.2 Ch.2", "Vol.2 Ch.3"), chapters.map { it.title })
+        assertEquals(listOf("ch:1", "ch:2", "name:vol.2 ch.1", "name:vol.2 ch.2", "name:vol.2 ch.3"), chapters.map { it.canonicalChapterKey })
+        assertEquals("AniList counts them", listOf("1", "1", "2", "2", "2"), chapters.map { it.volume })
+    }
+
+    @Test
+    fun aLaterVolumesChaptersStayTheSameOnceTheFirstVolumeIsGone() = runTest {
+        val root = tempFolder.newFolder("Gone")
+        val store = MangaLibraryStore(tempFolder.newFolder("gone-data"))
+        val folder = store.addWatchedFolder(root.path, "Gone")
+        for (name in listOf("Vol.1 Ch.1", "Vol.2 Ch.1")) writeCbz(File(root, "Series/$name.cbz"), mapOf("1.png" to tinyPngBytes()))
+        store.applyScan(MihonLibraryScanner.scan(FileDocumentTree(root), folder.id))
+        File(root, "Series/Vol.1 Ch.1.cbz").delete()
+        store.applyScan(MihonLibraryScanner.scan(FileDocumentTree(root), folder.id))
+        val id = MangaSeriesId.of("Series")
+        assertEquals(true, store.chapterOf(id, "name:vol.2 ch.1")?.isDownloaded)
+        assertEquals(false, store.chapterOf(id, "ch:1")?.isDownloaded ?: false)
     }
 
     /** Counts what a scan asks the folder for; both are slow on Android. */

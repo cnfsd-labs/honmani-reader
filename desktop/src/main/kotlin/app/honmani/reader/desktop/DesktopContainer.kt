@@ -1,5 +1,6 @@
 package app.honmani.reader.desktop
 
+import java.util.concurrent.ConcurrentHashMap
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiConnect
 import app.honmani.reader.audio.AmbienceOutput
@@ -86,10 +87,13 @@ class DesktopContainer(
         return if (dir.isDirectory) FileDocumentTree(dir) else null
     }
 
-    override fun openOutput(handle: String): OutputStream = File(handle).outputStream()
+    /** Files being written; only those are taken away after a failure, not one that was only picked to be overwritten. */
+    private val written = ConcurrentHashMap.newKeySet<String>()
+
+    override fun openOutput(handle: String): OutputStream = File(handle).outputStream().also { written += handle }
 
     override fun deleteOutput(handle: String) {
-        File(handle).delete()
+        if (written.remove(handle)) File(handle).delete()
     }
 
     override fun openPicked(handle: String): PickedFile? = File(handle).let { file ->

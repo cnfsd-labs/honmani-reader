@@ -50,6 +50,14 @@ class ReviewRulesTest {
     private val fresh = t0 + 2 * day
 
     @Test
+    fun whetherTwoReviewsAreOfOneDayIsTheCalendarsMatter() {
+        fun after(now: LocalDateTime) = ReviewRules.grade(card(), Grade.GOOD, at(now), zone, real = true, startHour = 4).stability
+        val sameDay = after(LocalDateTime.of(2026, 5, 2, 3, 0))
+        assertEquals("before four it is still the day of the last review", after(LocalDateTime.of(2026, 5, 1, 13, 0)), sameDay, 1e-9)
+        assertTrue("the next morning counts as a day later", after(LocalDateTime.of(2026, 5, 2, 7, 0)) > sameDay)
+    }
+
+    @Test
     fun wordsLearnedTogetherComeBackOnDifferentDays() {
         assertEquals("one and two days stay", listOf(1, 2), listOf(1, 2).map { ReviewRules.spreadInterval(it, 5, 0) })
         val three = (1L..200L).map { ReviewRules.spreadInterval(3, it, 0) }

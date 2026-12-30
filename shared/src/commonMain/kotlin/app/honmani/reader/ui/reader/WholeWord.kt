@@ -3,6 +3,7 @@ package app.honmani.reader.ui.reader
 import app.honmani.reader.data.difficulty.Segmenter
 import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.lookup.LookupResult
+import app.honmani.reader.lookup.MixedSpelling
 import app.honmani.reader.lookup.RubySpan
 import app.honmani.reader.lookup.SentenceContext
 
@@ -22,7 +23,7 @@ class WholeWord(
         // The ー of カッコいー means the word it draws out, not the sign.
         val leansOn = JapaneseText.letterBeforeMark(tap.sentence, tap.sentenceOffset)
         val start = wordStart(tap.sentence, leansOn ?: tap.sentenceOffset) ?: leansOn
-        val word = start?.let(tap::fromWordStart) ?: return null
+        val word = start?.let(tap::fromWordStart) ?: return mixedSpelling(tap)
         val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
         // Nothing begins at the start of a name: ジョウフクイン, not ョウフクイン, is what is not in the dictionaries.
         // Nor is a word that only sounds like its end: 蒸す for the ム of トムさん.
@@ -36,6 +37,20 @@ class WholeWord(
         return if (endsAPhrase(tap, word.back, found.matchedLength)) null else word to found
     }
 
+    /** 日よう日 for a tap on よう or the last 日. */
+    private suspend fun mixedSpelling(tap: TapLookup): Pair<TapLookup, LookupResult>? {
+        val at = tap.sentenceOffset
+        for (start in at - 1 downTo maxOf(0, at - MIXED_REACH)) {
+            val c = tap.sentence[start]
+            if (!JapaneseText.isHiragana(c) && !JapaneseText.isKanji(c.code)) return null
+            if (!JapaneseText.isKanji(c.code) || start > 0 && JapaneseText.isKanji(tap.sentence[start - 1].code)) continue
+            val word = tap.fromWordStart(start)?.takeIf { MixedSpelling.couldBe(it.text) } ?: continue
+            val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
+            if (found.entries.firstOrNull()?.mixedSpelling == true && found.matchedLength > word.back) return word to found
+        }
+        return null
+    }
+
     /** 旅人 in 空の旅人, 取る in 帽子を取る: a word after a particle that reaches as far as the phrase is meant by itself. */
     private suspend fun endsAPhrase(tap: TapLookup, back: Int, length: Int): Boolean {
         val before = tap.sentence[tap.sentenceOffset - 1]
@@ -46,5 +61,8 @@ class WholeWord(
 
     private companion object {
         const val PARTICLES = "がのにへで"
+
+        /** How far before the tapped character such a word may begin. */
+        const val MIXED_REACH = 5
     }
 }

@@ -625,6 +625,10 @@ class Backup(
         settings.edit {
             for ((key, typed) in values) {
                 if (SETTING_TYPES[key] != typed.type) continue
+                if (typed.type == BackupValue.STRING_SET) {
+                    (typed.value as? JsonArray)?.let { list -> putStringSet(key, list.mapNotNullTo(HashSet()) { (it as? JsonPrimitive)?.contentOrNull }) }
+                    continue
+                }
                 val value = typed.value as? JsonPrimitive ?: continue
                 when (typed.type) {
                     BackupValue.STRING -> value.contentOrNull?.takeIf { validString(key, it) }?.let { putString(key, it) }

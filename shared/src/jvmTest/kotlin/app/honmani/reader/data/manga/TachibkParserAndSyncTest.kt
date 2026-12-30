@@ -289,4 +289,42 @@ class TachibkParserAndSyncTest {
         val backup = TachibkParser.parse(gzip(raw))
         assertEquals(mapOf(MangaSeriesId.of("Yotsuba") to listOf("Reading now", "Funny")), sync.categoriesOf(backup))
     }
+
+    @Test
+    fun whatWasReadHereGoesBackToMihonAsABackup() {
+        val backup = buildSampleTachibkGzip()
+        val store = MangaLibraryStore(tempFolder.newFolder("back"), now = { 2_000_000L })
+        val folder = store.addWatchedFolder("/mihon", "Mihon")
+        val id = MangaSeriesId.of("Yotsuba")
+        store.applyScan(
+            MangaLibraryScanResult(
+                watchedFolderId = folder.id,
+                series = listOf(
+                    ScannedMangaSeries(
+                        seriesId = id, title = "Yotsuba", sourceName = "MangaDex", folderId = "MangaDex/Yotsuba",
+                        chapters = listOf(2, 3, 4, 9).map { ScannedMangaChapter("ch:$it", "Chapter $it", it.toFloat(), null, "$it", "/ch$it.cbz", true, pageCount = 20) },
+                    ),
+                ),
+                tachibkFiles = emptyList(),
+            ),
+        )
+        assertNull("nothing read here yet", TachibkProgress.build(backup, store.state.value))
+        store.recordProgress(id, "ch:2", pageIndex = 19, pageCount = 20, completed = true)
+        store.recordProgress(id, "ch:3", pageIndex = 5, pageCount = 20, completed = false)
+        store.recordProgress(id, "ch:4", pageIndex = 9, pageCount = 20, completed = false)
+        store.recordProgress(id, "ch:9", pageIndex = 19, pageCount = 20, completed = true)
+
+        val sent = TachibkProgress.build(backup, store.state.value)!!
+        assertEquals("not 3, where Mihon is further, nor 9, which its backup doesn't know", 2, sent.chapterCount)
+        assertEquals(1, sent.seriesCount)
+        val read = TachibkParser.parse(sent.bytes)
+        assertEquals(listOf(TachibkSource(42L, "MangaDex")), read.sources)
+        val manga = read.manga.single()
+        assertEquals("/manga/yotsuba" to 42L, manga.url to manga.source)
+        assertEquals(listOf("よつばと！"), manga.altTitles)
+        assertEquals(listOf("/ch/2" to true, "/ch/4" to false), manga.chapters.map { it.url to it.read })
+        assertEquals(9, manga.chapters[1].lastPageRead)
+        assertEquals(listOf("/ch/2", "/ch/4"), manga.history.map { it.url })
+        assertTrue(read.categories.isEmpty() && manga.categories.isEmpty())
+    }
 }

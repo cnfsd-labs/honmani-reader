@@ -445,7 +445,6 @@ fun MangaViewerScreen(
     }
     // Opened to look something up again: that alone doesn't move the reader's place.
     var turned by rememberSaveable(seriesId, chapterKey) { mutableStateOf(atPage == null) }
-    LaunchedEffect(currentPageIndex) { if (currentPageIndex != atPage) turned = true }
     // The slider's own page changes keep the bars; turned by hand, the page is what counts.
     var slidAt by remember { mutableLongStateOf(0L) }
     val barsForPage = remember(seriesId, chapterKey) { intArrayOf(currentPageIndex) }
@@ -616,7 +615,9 @@ fun MangaViewerScreen(
         markActivity()
         stats.show(MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle, wide), System.currentTimeMillis())
 
-        if (!turned && currentPageIndex == atPage) return@LaunchedEffect
+        // Shown together with its neighbour, the page asked for may be the second of the two.
+        if (!turned && atPage in MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle, wide)) return@LaunchedEffect
+        turned = true
         val reachedEnd = when (readingMode) {
             MangaReadingMode.DOUBLE_SPREAD -> {
                 val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle = coverSingle, wide = wide)
@@ -659,6 +660,10 @@ fun MangaViewerScreen(
     val pagesTogether = remember(currentPageIndex, pageCount, readingMode, coverSingle, wide) {
         MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle, wide)
     }
+
+    // Its pages are of a chapter that is closed when another is opened.
+    val prefetching = remember { object { var job: Job? = null } }
+    DisposableEffect(openedChapter) { onDispose { prefetching.job?.cancel() } }
 
     LaunchedEffect(openedChapter, visiblePageIndices, mangaOcrInstalled, readingMode) {
         val opened = openedChapter ?: return@LaunchedEffect
@@ -708,7 +713,7 @@ fun MangaViewerScreen(
 
         if (mangaOcrInstalled) {
             val anchor = visiblePageIndices.maxOrNull() ?: currentPageIndex
-            container.mangaPageOcrService.prefetchAround(
+            prefetching.job = container.mangaPageOcrService.prefetchAround(
                 scope = scope,
                 seriesId = seriesId,
                 chapterKey = chapterKey,
@@ -1352,7 +1357,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = isRtl,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = { showStart() }, onPast = { showEnd() }),
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
                             ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide, wholeFirst = byPanel && wholePageFirst)
@@ -1401,7 +1406,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = true,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f), onBefore = { showStart() }, onPast = { showEnd() }),
                         ) { spreadIdx ->
                             val spread = spreads[spreadIdx]
                             val rightImage = rememberPageBitmap(pageLoader, spread.rightPageIndex)
@@ -1461,7 +1466,7 @@ fun MangaViewerScreen(
                         VerticalPager(
                             state = pagerState,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(0f, -1f), onBefore = ::showStart, onPast = ::showEnd),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(0f, -1f), onBefore = { showStart() }, onPast = { showEnd() }),
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
                             ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide, wholeFirst = byPanel && wholePageFirst)
@@ -1552,7 +1557,7 @@ fun MangaViewerScreen(
                             if (top < 0f || bottom > height) listState.scrollBy((top + bottom - height) / 2 / stripZoom.view.scale)
                         }
                         SideEffect { stripZoom.contentOf = pageLoader::content }
-                        val swipedOn = Modifier.onSwipePastEnd(listState, Offset(0f, -1f), distance = SCROLL_ON, onBefore = ::goBack, onPast = ::goOn)
+                        val swipedOn = Modifier.onSwipePastEnd(listState, Offset(0f, -1f), distance = SCROLL_ON, onBefore = { goBack() }, onPast = { goOn() })
                         ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(swipedOn), edges = edgesTurn && !stripZoom.isZoomed, onEdgeTap = { x, y -> tapStrip(x, y, null) }) { stripModifier ->
                         LazyColumn(
                             state = listState,
@@ -1915,8 +1920,8 @@ fun MangaViewerScreen(
         if (scanAlpha > 0f && readingMode != MangaReadingMode.CONTINUOUS_VERTICAL && activeZoomController.showsPart && !activeZoomController.onPanel && activeLookup == null && !showEndOverlay) {
             FilledTonalButton(
                 onClick = {
-                    val box = activeZoomController.currentVisibleBox()
-                    scanBoxRegion(activeZoomController.primaryPageIndex, box)
+                    val (page, box) = activeZoomController.currentVisiblePart()
+                    scanBoxRegion(page, box)
                 },
                 enabled = !scanningRegion,
                 shape = RoundedCornerShape(24.dp),
@@ -2141,7 +2146,7 @@ fun MangaViewerScreen(
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(24.dp),
             ) {
-                ChapterStartCard(previousChapter, eInk, onPrevious = ::goBack, onStay = { showStartCard = false })
+                ChapterStartCard(previousChapter, eInk, onPrevious = { goBack() }, onStay = { showStartCard = false })
             }
         }
 

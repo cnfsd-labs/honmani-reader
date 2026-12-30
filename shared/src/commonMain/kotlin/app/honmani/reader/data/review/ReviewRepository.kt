@@ -480,7 +480,7 @@ class ReviewRepository(
     /** What the reviews hold in store, again after each change and on a new day. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeOutlook(): Flow<ReviewOutlook> = dayStarts().flatMapLatest { dayStart ->
-        combine(dao.observeAll(), dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.OUTLOOK_DAYS, startHour()))) { cards, due ->
+        combine(dao.observeAsked(), dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.OUTLOOK_DAYS, startHour()))) { cards, due ->
             ReviewStats.outlook(cards, due, now(), zone(), startHour())
         }
     }
@@ -495,7 +495,7 @@ class ReviewRepository(
     suspend fun progressForAnki(word: WordEntity): AnkiPackage.CardProgress? {
         val card = dao.find(word.id)?.takeIf { it.state != ReviewState.NEW } ?: return null
         return AnkiPackage.CardProgress(
-            due = Instant.ofEpochMilli(maxOf(card.due, card.buriedUntil ?: 0)).atZone(zone()).minusHours(startHour().toLong()).toLocalDate(),
+            due = DayClock.date(maxOf(card.due, card.buriedUntil ?: 0), zone(), startHour()),
             stability = card.stability,
             difficulty = card.difficulty,
             retention = schedule().retention,

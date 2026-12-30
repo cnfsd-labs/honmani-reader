@@ -1402,7 +1402,14 @@ class LibraryViewModel(
         if (deleteStatistics) {
             forgetStatistics(book.id, book.contentHash)
         } else {
-            keepStatistics(book.id, book.contentHash)
+            // Writes a file: a full disk must not keep a book from being deleted.
+            withContext(Dispatchers.IO) {
+                try {
+                    keepStatistics(book.id, book.contentHash)
+                } catch (e: IOException) {
+                    HonmaniLog.w("Honmani.library", "The deleted book's statistics can't be kept", e)
+                }
+            }
             if (FinishedBooks.isFinished(book)) recordFinished(FinishedBookEntity(book.contentHash, book.title, book.finishedAt))
         }
         dao.delete(book.id)

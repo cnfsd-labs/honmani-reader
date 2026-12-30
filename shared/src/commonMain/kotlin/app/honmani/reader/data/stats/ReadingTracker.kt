@@ -171,9 +171,10 @@ class ReadingTracker(
         val onThisPage = synchronized(lock) { sinceReport.remove(ttuId).orEmpty() }
         track(scope.launch {
             writes.withLock {
-                val known = store.position(ttuId)
+                // A new book's first page is read from its start.
+                val known = store.position(ttuId) ?: 0L.takeIf { characters <= MAX_PAGE_CHARACTERS }
                 if (known == null) {
-                    // Nothing to measure the page against (a new or restored book): counting
+                    // Nothing to measure the page against (a restored book, or one opened far in): counting
                     // from 0 would credit the whole distance to the start. Just remember it.
                     synchronized(lock) { carried.remove(ttuId) }
                     safely { store.setPosition(ttuId, characters) }

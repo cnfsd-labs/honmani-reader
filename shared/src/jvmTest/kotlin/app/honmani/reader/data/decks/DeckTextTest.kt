@@ -106,4 +106,10 @@ class DeckTextTest {
     fun aPlainFrontAndBackDeckIsWordAndMeaning() {
         assertEquals(mapOf(DeckRole.WORD to 0, DeckRole.MEANING to 1), DeckFields.guess(listOf("Front", "Back"), listOf(listOf("猫", "cat"), listOf("犬", "dog"))))
     }
+
+    @Test
+    fun notesWithMoreFieldsThanTheirTypeNamesAreNoReasonToFail() {
+        assertEquals(emptyMap<DeckRole, Int>(), DeckFields.guess(emptyList(), listOf(listOf("犬"))))
+        assertEquals(0, DeckFields.guess(listOf("Front"), List(3) { listOf("a dog", "犬") })[DeckRole.WORD])
+    }
 }

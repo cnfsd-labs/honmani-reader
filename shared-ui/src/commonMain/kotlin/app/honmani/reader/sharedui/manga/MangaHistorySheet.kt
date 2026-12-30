@@ -8,6 +8,7 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,9 +40,6 @@ import app.honmani.reader.sharedui.resources.manga_history_gone
 import app.honmani.reader.sharedui.resources.stats_today
 import app.honmani.reader.ui.PullDownSheet
 import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import org.jetbrains.compose.resources.stringResource
@@ -50,9 +48,9 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MangaHistorySheet(library: MangaLibrarySnapshot, dataDir: File, onOpen: (MangaRead) -> Unit, onDismiss: () -> Unit) {
-    val zone = remember { ZoneId.systemDefault() }
-    val today = remember { LocalDate.now(zone) }
-    val days = remember(library) { MangaShelf.history(library).groupBy { Instant.ofEpochMilli(it.chapter.readAt).atZone(zone).toLocalDate() } }
+    val clock = LocalHonmaniContainer.current.dayClock
+    val today = remember { clock.today() }
+    val days = remember(library) { MangaShelf.history(library).groupBy { clock.date(it.chapter.readAt) } }
     PullDownSheet(onDismiss = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(

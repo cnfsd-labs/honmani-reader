@@ -76,8 +76,8 @@ class AnkiSettings(
 
     /** Whether the recordings of words were offered once, at the first tap on a speaker button; for this device only. */
     var recordingsOffered: Boolean
-        get() = preferences.getBoolean(KEY_RECORDINGS_OFFERED, false)
-        set(value) = preferences.edit { putBoolean(KEY_RECORDINGS_OFFERED, value) }
+        get() = devicePreferences.getBoolean(KEY_RECORDINGS_OFFERED, false)
+        set(value) = devicePreferences.edit { putBoolean(KEY_RECORDINGS_OFFERED, value) }
 
     private val _enabledChoice = MutableStateFlow(readEnabledChoice())
 

@@ -147,6 +147,16 @@ test('a place past the end of the book, as another reader may count it, opens th
   await expect(page.getByText('第3章120段落')).toBeInViewport({ timeout: 10_000 });
 });
 
+test('a hit of a book that is not open opens that book', async ({ page }) => {
+  await setUp(page, { viewMode: 'paginated', writingMode: 'horizontal-tb' });
+  await page.goto(`${server.url}/manage`);
+  const book = await call(page, 'ensure', { ttuId: null, ttuTitle: null, url: '/honmani-books/search.epub', fileName: 'search.epub' });
+  await call(page, 'setBookmark', { ttuId: book.id, characters: BEFORE_HIT, progress: BEFORE_HIT / TOTAL });
+  await page.evaluate((id) => window.honmaniSearch.reload({ id, before: '扉の', match: '鍵穴' }), book.id);
+  await page.waitForURL(`**/b?id=${book.id}`);
+  await expect(page.getByText('鍵穴')).toBeInViewport({ timeout: 10_000 });
+});
+
 test('a jump without text just reloads at the bookmark, with nothing marked and no pages turned', async ({ page }) => {
   await setUp(page, { viewMode: 'paginated', writingMode: 'horizontal-tb' });
   await page.goto(`${server.url}/manage`);

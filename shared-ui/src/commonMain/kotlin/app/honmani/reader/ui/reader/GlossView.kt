@@ -172,7 +172,7 @@ private fun annotated(items: List<GlossItem>, onLookup: (String) -> Unit): Annot
                         val run = items.drop(i).takeWhile { it is GlossItem.Tag }.filterIsInstance<GlossItem.Tag>()
                         if (i > 0) append(' ')
                         // Thin spaces pad the chip's background without reading as gaps.
-                        withStyle(tag) { append("\u2009${GlossItem.Tag.join(run)}\u2009") }
+                        withStyle(tag) { append("\u202F${GlossItem.Tag.join(run).unbroken()}\u202F") }
                         i += run.size
                         if (i < items.size) append(' ')
                         continue
@@ -280,6 +280,9 @@ private fun RubyFlow(
         }
     }
 }
+
+/** Short labels stay in one piece, on the next line if need be; a long row of them has to break. */
+private fun String.unbroken() = if (length <= 24) replace(' ', '\u00A0') else this
 
 /** The line's text for scanning: a label is one space, so a match never runs across it. */
 private fun plainText(items: List<GlossItem>): String = buildString {

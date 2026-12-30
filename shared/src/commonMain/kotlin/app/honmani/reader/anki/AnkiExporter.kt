@@ -93,7 +93,7 @@ class AnkiExporter(
 
     /** [words] as a text file for Anki's import ([AnkiTextFile]), for the chosen deck. */
     suspend fun textFile(words: List<WordEntity>): String {
-        val cards = words.map { content(it, null) }
+        val cards = words.map { content(it, null).withoutHalfQuotes() }
         return AnkiTextFile.text(cards, settings.deck.value) { settings.tagsFor(it.bookTitle) }
     }
 

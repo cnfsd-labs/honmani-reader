@@ -213,7 +213,7 @@ class BackupTest {
         val dog = words.find("犬", "よみ")!!
         words.markLearned(dog.id)
         progress.save(mapOf(dog.id to WordStep(9, 4, 1, true)))
-        settings.edit().putString("accent", "TEAL").putBoolean("show_difficulty", false).putBoolean("show_previous_sentence", true).putBoolean("show_word_frequency", false).putBoolean("show_examples", true).putBoolean("show_pitch_accent", false).putInt("lookup_text_percent", 130).putBoolean("ui_sounds", true).putFloat("accent_custom_hue", 120f).putBoolean("daily_goal_enabled", true).putInt("daily_goal_minutes", 75).putBoolean("count_time_during_lookup", false).apply()
+        settings.edit().putStringSet("library_series_apart", setOf("狐", "雪")).putString("accent", "TEAL").putBoolean("show_difficulty", false).putBoolean("show_previous_sentence", true).putBoolean("show_word_frequency", false).putBoolean("show_examples", true).putBoolean("show_pitch_accent", false).putInt("lookup_text_percent", 130).putBoolean("ui_sounds", true).putFloat("accent_custom_hue", 120f).putBoolean("daily_goal_enabled", true).putInt("daily_goal_minutes", 75).putBoolean("count_time_during_lookup", false).apply()
         milestones.record(listOf("characters_10000"), today)
         stretches.add("hash-a", 0f, 0.25f)
         database.opdsCatalogDao().insert(
@@ -286,6 +286,7 @@ class BackupTest {
         assertEquals(250L, new.days().sumOf { it.listenSeconds })
         assertTrue(new.days().all { it.bookId < 0 })
         assertEquals("TEAL", new.settings.getString("accent", null))
+        assertEquals(setOf("狐", "雪"), new.settings.getStringSet("library_series_apart", null))
         assertEquals(false, new.settings.getBoolean("show_difficulty", true))
         assertEquals(true, new.settings.getBoolean("show_previous_sentence", false))
         assertEquals(false, new.settings.getBoolean("show_word_frequency", true))

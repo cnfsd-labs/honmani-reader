@@ -175,6 +175,13 @@ interface TermDao {
     )
     suspend fun keysByReadingRange(from: String, to: String, limit: Int): List<TermKey>
 
+    /** Light rows of terms whose reading is in the range and whose written form matches the GLOB [expression]. */
+    @Query(
+        "SELECT id, dictionary_id, expression, reading, score FROM term " +
+            "WHERE reading >= :from AND reading < :to AND expression GLOB :expression AND $ENABLED LIMIT :limit",
+    )
+    suspend fun keysByReadingStartAndExpression(from: String, to: String, expression: String, limit: Int): List<TermKey>
+
     /** Whether any of the dictionary's first terms has word classes (a full scan of a names dictionary takes seconds). */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM (SELECT rules FROM term WHERE dictionary_id = :dictionaryId LIMIT 5000) WHERE rules <> '')",

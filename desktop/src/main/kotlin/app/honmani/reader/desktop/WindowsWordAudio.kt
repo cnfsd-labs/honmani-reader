@@ -44,6 +44,10 @@ class WindowsWordAudio(
     @Volatile
     private var stops = 0
 
+    /** Whether what is being loaded still is to play: Windows loads a file in its own time, and it may be stopped before. */
+    @Volatile
+    private var wanted = false
+
     override suspend fun play(text: String, phoneOnly: Boolean): VoiceProblem? {
         if (text.isBlank()) return null
         return playInternal(text.trim(), if (phoneOnly) sentenceVoice() else voice(), keep = true, rate = 1.0)
@@ -60,6 +64,7 @@ class WindowsWordAudio(
 
     override fun stop() {
         stops++
+        wanted = false
         NativeWin32Bridge.stopSpeaking()
         val handle = synchronized(playerLock) { audioHandle }
         if (handle > 0L) {
@@ -139,6 +144,7 @@ class WindowsWordAudio(
     private fun playMediaFile(file: File): VoiceProblem? {
         val handle = ensurePlayer()
         if (handle <= 0L) return VoiceProblem.FAILED
+        wanted = true
         if (!NativeWin32Bridge.loadAudio(handle, file.absolutePath)) {
             _playingFlow.value = false
             return VoiceProblem.FAILED
@@ -154,7 +160,7 @@ class WindowsWordAudio(
             object : NativeAudioCallbacks {
                 override fun onReady() {
                     val h = synchronized(playerLock) { audioHandle }
-                    if (h > 0L) {
+                    if (h > 0L && wanted) {
                         NativeWin32Bridge.playAudio(h)
                     }
                 }

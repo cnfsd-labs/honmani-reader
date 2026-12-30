@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.reader
 
+import app.honmani.reader.ui.anki.problemNotice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -268,6 +269,7 @@ fun SharedLookupPanel(
     val container = LocalHonmaniContainer.current
     val layoutMode = LocalLayoutMode.current
     val actions = LocalPlatformActions.current
+    val ankiProblem = actions.ankiProblem
     val scope = rememberCoroutineScope()
 
     val showPrevSentence by container.appearanceSettings.showPreviousSentence.collectAsState()
@@ -298,14 +300,14 @@ fun SharedLookupPanel(
     // The word before stays until the next one of the sentence is found: an empty panel in between made it jump.
     val shown = remember { ShownWord() }
     val held = shown.takeIf { stack.size == 1 && place.result == null }
-    var loading by remember(currentQuery) { mutableStateOf(place.result == null) }
-    var failed by remember(currentQuery) { mutableStateOf(false) }
+    var loading by remember(request, currentQuery) { mutableStateOf(place.result == null) }
+    var failed by remember(request, currentQuery) { mutableStateOf(false) }
     // The word found for each text followed: a definition is looked up from the tap to its end.
     val followed = remember(request) { mutableStateMapOf<LookupStackEntry, String>() }
-    var maybeName by remember(currentQuery) { mutableStateOf(place.maybeName) }
-    var isSound by remember(currentQuery) { mutableStateOf(false) }
-    var result by remember(currentQuery) { mutableStateOf(place.result ?: held?.result) }
-    var groups by remember(currentQuery) { mutableStateOf(place.groups.ifEmpty { held?.groups.orEmpty() }) }
+    var maybeName by remember(request, currentQuery) { mutableStateOf(place.maybeName) }
+    var isSound by remember(request, currentQuery) { mutableStateOf(false) }
+    var result by remember(request, currentQuery) { mutableStateOf(place.result ?: held?.result) }
+    var groups by remember(request, currentQuery) { mutableStateOf(place.groups.ifEmpty { held?.groups.orEmpty() }) }
     var starredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var learnedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var ignoredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -314,9 +316,9 @@ fun SharedLookupPanel(
     /** The word of this tap that was saved: the first result, or the one the reader chose instead ([savedInstead]). */
     var savedKey by remember(request) { mutableStateOf<String?>(null) }
     var savedInstead by remember(request) { mutableStateOf(false) }
-    var dueKeys by remember(currentQuery) { mutableStateOf<Set<String>>(emptySet()) }
-    var gradedKeys by remember(currentQuery) { mutableStateOf<Map<String, PanelReviewUndo>>(emptyMap()) }
-    var statusMessage by remember(currentQuery) { mutableStateOf<String?>(null) }
+    var dueKeys by remember(request, currentQuery) { mutableStateOf<Set<String>>(emptySet()) }
+    var gradedKeys by remember(request, currentQuery) { mutableStateOf<Map<String, PanelReviewUndo>>(emptyMap()) }
+    var statusMessage by remember(request, currentQuery) { mutableStateOf<String?>(null) }
     var rereading by remember(request) { mutableStateOf(false) }
     // As over a book: the best match open, the others a line each.
     val details = place.details
@@ -346,7 +348,7 @@ fun SharedLookupPanel(
         }
     }
 
-    LaunchedEffect(currentQuery) {
+    LaunchedEffect(request, currentQuery) {
         val again = place.result != null
         loading = !again
         statusMessage = null
@@ -413,7 +415,7 @@ fun SharedLookupPanel(
         if (pairs.isNotEmpty()) {
             val top = grouped.first()
             // Coming back to it is no second lookup.
-            if (!again && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null) {
+            if (!again && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null && !LookupGroups.isGrammarWord(top)) {
                 // Also when the next word is tapped meanwhile: half a record could not be taken back.
                 val recorded = withContext(Dispatchers.IO + NonCancellable) {
                     container.lookupRecorder.recordTap(lookedUp(top, request, sentenceOffset).copy(isName = top.isName))
@@ -780,7 +782,8 @@ fun SharedLookupPanel(
                                             if (outcome is AnkiResult.Added || outcome == AnkiResult.AlreadyInAnki) {
                                                 inAnkiKeys = inAnkiKeys + wordKey
                                             }
-                                            statusMessage = ankiResultText(group.expression, outcome)
+                                            val problem = outcome.problemNotice()
+                                            if (problem != null) ankiProblem.value = problem else statusMessage = ankiResultText(group.expression, outcome)
                                         } finally {
                                             tempPicture?.delete()
                                         }

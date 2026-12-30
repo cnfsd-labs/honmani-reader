@@ -212,6 +212,11 @@ class LookupCoverageCheck {
         override suspend fun keysByExpressionRange(from: String, to: String, limit: Int) =
             keys(limit) { it.expression >= from && it.expression < to }
 
+        override suspend fun keysByReadingStartAndExpression(from: String, to: String, expression: String, limit: Int): List<TermKey> {
+            val written = glob(expression)
+            return keys(limit) { it.reading >= from && it.reading < to && written.matches(it.expression) }
+        }
+
         override suspend fun keysByReadingRange(from: String, to: String, limit: Int) =
             keys(limit) { it.reading >= from && it.reading < to }
 

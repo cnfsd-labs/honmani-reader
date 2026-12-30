@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.decks
 
+import kotlinx.coroutines.ensureActive
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -101,16 +102,19 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
 
     private var job: Job? = null
     private var opened: AnkiPackage? = null
-    private val workDir = File(container.cacheDir, "deck-import")
+    private val root = File(container.cacheDir, "deck-import")
+
+    /** Of one import: a stopped one may still be reading its files when the next begins. */
+    private var workDir = File(root, "0")
 
     fun open(picked: PickedPlatformFile) {
         if (step != null) return
         val fileName = picked.name.substringBeforeLast('.')
         step = Step.Reading(fileName)
+        val workDir = File(root, System.nanoTime().toString()).also { workDir = it }
         job = viewModelScope.launch {
             guarded {
                 val chosen = withContext(Dispatchers.IO) {
-                    workDir.deleteRecursively()
                     workDir.mkdirs()
                     // A document is a stream, and a ZIP has to be read from its end.
                     val file = picked.localFile ?: File(workDir, "deck.apkg").also { copy ->
@@ -120,6 +124,7 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                                 val buffer = ByteArray(1 shl 16)
                                 var copied = 0L
                                 while (true) {
+                                    ensureActive()
                                     val read = from.read(buffer)
                                     if (read < 0) break
                                     to.write(buffer, 0, read)
@@ -130,7 +135,14 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                             }
                         }
                     }
+                    ensureActive()
                     val source = AnkiPackage.open(file, workDir)
+                    try {
+                        ensureActive()
+                    } catch (e: CancellationException) {
+                        source.close()
+                        throw e
+                    }
                     opened = source
                     val types = source.noteTypes.map { type -> type to DeckFields.guess(type.fieldNames, type.notes.map { it.fields }) }
                     // The note type that gives the most words; its samples are worked out here, off the main thread.
@@ -237,10 +249,11 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
     }
 
     fun cancel() {
-        job?.cancel()
+        val stopped = job
+        stopped?.cancel()
         job = null
         step = null
-        close()
+        close(after = stopped)
     }
 
     private fun finish(message: String) {
@@ -249,12 +262,15 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
         container.showMessage(message)
     }
 
-    private fun close() {
+    /** Lets go of the package and its files, once [after] has let go of them. */
+    private fun close(after: Job? = null) {
         val source = opened
         opened = null
+        val dir = workDir
         container.applicationScope.launch(Dispatchers.IO) {
+            after?.join()
             source?.close()
-            if (step == null) workDir.deleteRecursively()
+            dir.deleteRecursively()
         }
     }
 

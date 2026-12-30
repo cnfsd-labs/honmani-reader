@@ -18,6 +18,7 @@ object DeckFields {
     private val AUDIO_NAMES = listOf("audio", "sound", "音声")
 
     fun guess(names: List<String>, notes: List<List<String>>): Map<DeckRole, Int> {
+        if (names.isEmpty()) return emptyMap()
         // Spread over the deck: its first notes may be a welcome.
         val sample = if (notes.size <= SAMPLE) notes else List(SAMPLE) { notes[it * notes.size / SAMPLE] }
         val plain = names.map { it.lowercase() }
@@ -38,7 +39,7 @@ object DeckFields {
         val japanese = text.filter { field -> share(field) { DeckText.hasJapanese(DeckText.plain(it)) } >= HALF }
         val foreign = text - japanese.toSet()
 
-        found[DeckRole.WORD] = AnkiWords.wordField(names, sample)
+        found[DeckRole.WORD] = AnkiWords.wordField(names, sample).coerceAtMost(names.lastIndex)
         AnkiWords.readingField(names)
             ?.takeIf { free(it) && !named(it, SENTENCE_NAMES) && share(it) { html -> AnkiWords.kana(html) != null } >= HALF }
             ?.let { found[DeckRole.READING] = it }

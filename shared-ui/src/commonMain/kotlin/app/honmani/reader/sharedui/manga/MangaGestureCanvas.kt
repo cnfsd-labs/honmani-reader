@@ -211,6 +211,10 @@ internal class MangaZoomController {
     var primaryBaseRect by mutableStateOf(Rect.Zero)
         internal set
 
+    /** Where each page shown lies: two of them side by side. */
+    var pageRects by mutableStateOf<Map<Int, Rect>>(emptyMap())
+        internal set
+
     /** What a double tap at a point of the canvas does, for one that began while the pages were moving. */
     var doubleTap: ((Offset) -> Unit)? = null
         internal set
@@ -313,17 +317,14 @@ internal class MangaZoomController {
         return rect.top to rect.bottom
     }
 
-    /** Normalized visible region of the primary displayed page for "Scan visible area". */
-    fun currentVisibleBox(): MangaBox {
-        if (primaryBaseRect.isEmpty || containerSize.width <= 0f || containerSize.height <= 0f) {
-            return MangaBox(0f, 0f, 1f, 1f)
-        }
-        return MangaGestureMath.visibleImageBoxInRect(
-            baseRect = primaryBaseRect,
-            scale = scale,
-            panOffset = panOffset,
-            containerSize = containerSize,
-        )
+    /** The page most of the view shows, and the part of it that is seen, for "Scan visible area". */
+    fun currentVisiblePart(): Pair<Int, MangaBox> {
+        val whole = primaryPageIndex to MangaBox(0f, 0f, 1f, 1f)
+        if (containerSize.width <= 0f || containerSize.height <= 0f) return whole
+        return pageRects.filterValues { !it.isEmpty }
+            .map { (page, rect) -> Triple(page, MangaGestureMath.visibleImageBoxInRect(rect, scale, panOffset, containerSize), rect) }
+            .maxByOrNull { (_, box, rect) -> box.width * box.height * rect.width * rect.height }
+            ?.let { (page, box) -> page to box } ?: whole
     }
 }
 
@@ -465,6 +466,7 @@ internal fun MangaGestureCanvas(
         controller.primaryPageIndex = rightPage.pageIndex
         controller.primaryBaseRect = pageLayouts.firstOrNull { it.page.pageIndex == rightPage.pageIndex }?.baseRect
             ?: Rect.Zero
+        controller.pageRects = pageLayouts.associate { it.page.pageIndex to it.baseRect }
         if (controller.scale > MangaGestureMath.MIN_SCALE && containerSize.width > 0f && containerSize.height > 0f) {
             val clamped = MangaGestureMath.clampOffsetForContent(
                 offset = controller.panOffset,

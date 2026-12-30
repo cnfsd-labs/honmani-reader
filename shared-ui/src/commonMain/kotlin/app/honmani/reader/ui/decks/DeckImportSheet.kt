@@ -1,5 +1,7 @@
 package app.honmani.reader.ui.decks
 
+import kotlinx.coroutines.flow.update
+import app.honmani.reader.data.review.ReviewScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -141,7 +143,11 @@ fun DeckImportRow() {
                 decks = decks,
                 standing = container.reviewRepository::observeDeckProgress,
                 onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(model::open) } },
-                onRemove = { deck -> container.applicationScope.launch { container.deckStore.remove(deck.id) } },
+                onRemove = { deck ->
+                    // The next session would draw from a deck that is gone.
+                    container.reviewScope.update { if (it is ReviewScope.Deck && it.id == deck.id) ReviewScope.Due else it }
+                    container.applicationScope.launch { container.deckStore.remove(deck.id) }
+                },
                 onPause = { deck, paused -> container.applicationScope.launch { container.deckStore.setPaused(deck.id, paused) } },
                 onNewPerDay = { deck, count -> container.applicationScope.launch { container.deckStore.setNewPerDay(deck.id, count) } },
                 words = container.reviewRepository::observeDeckWords,
@@ -342,7 +348,7 @@ private fun Example(sample: DeckSample, model: DeckImportViewModel, small: Boole
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 8.dp), modifier = Modifier.padding(if (small) 12.dp else 16.dp)) {
             val sentence = sample.sentence
-            if (sentence.end > sentence.start) {
+            if (sentence.text.isNotEmpty()) {
                 Text(
                     remember(sentence, highlight) {
                         buildAnnotatedString {

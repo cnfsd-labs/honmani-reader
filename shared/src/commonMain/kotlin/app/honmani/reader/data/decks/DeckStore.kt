@@ -1,5 +1,6 @@
 package app.honmani.reader.data.decks
 
+import kotlinx.coroutines.NonCancellable
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.data.writeAtomically
 import app.honmani.reader.diagnostics.logWarning
@@ -145,7 +146,8 @@ class DeckStore(private val root: File, private val now: () -> Long = System::cu
                 }
             }
         } finally {
-            building.deleteRecursively()
+            // Thousands of files after a cancelled import, and the caller is on the main thread.
+            withContext(NonCancellable + Dispatchers.IO) { building.deleteRecursively() }
         }
     }
 

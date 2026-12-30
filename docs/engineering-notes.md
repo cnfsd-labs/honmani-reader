@@ -151,6 +151,12 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Spaces are word borders** (`ParticlePlace`): children's books in kana put them between the parts of a sentence. By rank alone は + な beats はな, so the splitter
   charges a one-letter particle extra after a space or where a sentence starts, and `SentenceContext` prefers the longest word there. Check changes on real
   sentences with every dictionary, not only on the unit tests: a rule for one sentence easily breaks another.
+- **Homophones in kana** (`Homophones`): a table of rules that name a word and its surroundings (海に すむ: 住む; 花の した: 下), counters after a number
+  (三まい: 枚), and a common noun instead of a command or て form before を or の. Spaces of children's books are left out of what a rule sees. A rule may not
+  replace a longer match (あなた is no 穴), except to name いる.
+- **Kana where the dictionary has kanji** (`MixedSpelling`: 日よう日, 気もち, きょ年): asked only if nothing longer than the leading kanji or kana matched, on the
+  reading index; the kana left must be read as the word is, the kanji left as it is by itself. `WholeWord` uses it for taps on よう or the last 日.
+  Both were tuned on 6,200 taps in 31 children's books and then changed 5 of 12,000 taps in 60 other works: measure like that, with a diff of all taps, before adding a rule.
 - **Short view:** three meanings, then "2 more meanings" (`LookupGroups.brief`, `leftOut`); before な the meanings as a な-adjective come first, with the dictionary's own numbers (`beforeNa`), also on
   cards. "All meanings at once" opens everything; "Always show all" under opened meanings switches it on.
 - **Back from a word looked up in the panel** the first one is as it was left (opened entries, scroll position): `PanelPlace` (books) and `LookupPlace` (manga,
@@ -185,6 +191,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   nothing is saved (only by "+ Learn") and no card lapses. Before that every tap reveals the answer.
 - **A forgotten card comes back after six others** (`ReviewSession.RETRY_AFTER`), not at the end: in a session of a hundred that was half an hour later. Counted
   in cards, not minutes, so it never waits for a timer. From eight lapses the answer offers a note or "Don't review" (Anki's leeches, without acting by itself).
+- **A day apart** is decided by the review day, not by 24 hours (`ReviewRules.grade`): late evening and next morning count as a day, or FSRS takes the answer for one of the same session.
+- **A card carried over from Anki** has no log row here before its first review; `elapsed_days` of that row tells that it is no new word (`REVIEWED_BEFORE`).
 - **New words asked twice** (`ReviewSession.newTwice`): the first pass writes nothing, only the second is graded. Grading both gave two reviews a minute apart, a button that promised days, and a
   lost second question for who left in between.
   Which words passed once today is kept in `ReviewSettings.passedOnce` (this device, this day), and Undo reaches ten minutes into the session left before
@@ -311,13 +319,17 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   which is how it is told apart from reading.
 - **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
 - **Manga chapters whose numbers start again in each volume** ("Vol.2 Ch.1") count as different chapters; the same number from two translators
-  is one chapter.
+  is one chapter. Every chapter of the later volumes then goes by its name (`nameKey`), not only the colliding ones, and keeps that key when the first volume is deleted.
 - **Chimahon** keeps Mihon's folders and backup format; a real backup of 2.6.1 was read with titles, read marks and pages (`MangaShelf.isMihons` knows its name).
 - **Search in Mihon** (while searching the shelf, only if Mihon is installed): action `eu.kanade.tachiyomi.SEARCH` with the extra `query`, sent to that
   package only; it opens Mihon's search over all sources (checked with 0.21.3). The app itself knows no sources.
 - **What Mihon read** is only in its backups (`Mihon/autobackup/*.tachibk`), beside `downloads`; Android lets the app look into the picked folder
   only. So the app asks for the folder "Mihon" itself; it replaces watched folders inside it, but only after a complete scan, so progress is kept.
   Mihon's covers are in its private storage, out of reach: `cover.jpg` in the series folder, a picture the reader picks, one found online, or the first page.
+- **Progress to Mihon** (`TachibkProgress`, "+" on the manga page): no other app can write Mihon's progress, and it pulls it only from "enhanced" trackers (Komga, Kavita …), not
+  from AniList. But it opens a `.tachibk` from another app on its restore page (ACTION_VIEW, the address must end in `.tachibk`). The file is cut from Mihon's own
+  newest backup: only chapters that are further here, without categories and tracking. Mihon's restore merges (`RestoreRepositoryImpl` in 0.21.3): read marks and pages only go
+  forward, local details stay. A series added in Mihon since its last backup is missing from it.
 - **Scans** (`MangaScanMemory`): page count and ComicInfo of an archive are kept by size and date in a cache file, as opening
   each one through Android's file access is slow. When what is read from an archive changes, raise the number in the file name.
 - **Online covers** (`MangaCoverFinder`, off by default): AniList allows 30 requests a minute, forbids collecting in bulk and may hold adult entries, so
@@ -450,6 +462,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   A second start brings the open window to the front; one started while the first is closing waits for it.
 - **What the desktop's reader page reports** goes to `ReadingTracker` and `ProgressSync`, as on Android. Never write a book's characters beside
   the tracker: it measures a page by the characters saved before, and counted nothing whenever the other write came first (until 2026-12-24).
+- **The page is a native window above Compose:** every dialog or lookup over the open book must hide it (`pageCovered` in `SharedHonmaniApp`); hiding the whole reader instead
+  would end the panel's coroutines, and with them the card being made.
 
 ## Compose and Android traps
 

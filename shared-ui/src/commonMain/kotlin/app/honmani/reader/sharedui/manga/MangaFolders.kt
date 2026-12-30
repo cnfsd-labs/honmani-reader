@@ -1,31 +1,40 @@
 package app.honmani.reader.sharedui.manga
 
-import app.honmani.reader.data.manga.MangaScanMemory
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.BufferOverflow
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaScanMemory
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaWatchedFolder
 import app.honmani.reader.data.manga.MihonLibraryScanner
+import app.honmani.reader.data.manga.ScannedTachibk
+import app.honmani.reader.data.manga.TachibkProgress
 import app.honmani.reader.data.manga.TachibkPromptCandidate
 import app.honmani.reader.data.manga.TachibkSync
+import app.honmani.reader.data.readBytesAtMost
 import app.honmani.reader.platform.HonmaniLog
 import java.io.File
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** What a scan the reader asked for found. */
 data class MangaScanResult(val folders: Int, val series: Int, val unreadable: Int, val failed: Boolean = false)
+
+/** Chapters that are further here than in Mihon, in [file] as a backup it can restore; [backupName] and [backupTime] are of Mihon's own it was compared with. */
+class MihonProgress(val chapterCount: Int, val file: File, val backupName: String, val backupTime: Long)
 
 /**
  * Looks through the watched manga folders, longer than any screen is open: for new and removed chapters, and for what
@@ -59,6 +68,9 @@ class MangaFolders(
 
     /** When the newest Mihon backup in each folder was made, by folder id; 0: there is none. Empty until a scan. */
     val backups: StateFlow<Map<String, Long>> = _backups.asStateFlow()
+
+    /** Mihon's newest backup in each folder, with the folder's handle. */
+    private val newestBackups = ConcurrentHashMap<String, Pair<String, ScannedTachibk>>()
 
     private var scannedOnce = false
     private val mutex = Mutex()
@@ -149,10 +161,12 @@ class MangaFolders(
                 val holding = store.state.value.chapters.filter { it.isDownloaded }.mapTo(HashSet()) { it.watchedFolderId }
                 store.watchedFolders().filter { MangaShelf.isInside(it, folder) && it.id !in holding }.forEach { store.removeWatchedFolder(it.id) }
             }
+            val newest = result.tachibkFiles.maxByOrNull { it.modified }
+            if (newest == null) newestBackups.remove(folder.id) else newestBackups[folder.id] = folder.treeHandle to newest
             if (result.tachibkFiles.isEmpty()) continue
             val candidate = runCatching {
                 tachibkSync.evaluateLatestBackup(result.tachibkFiles) { backup ->
-                    backup.localFile?.takeIf { it.isFile }?.inputStream() ?: tree.open(backup.id)
+                    open(tree, backup)
                 }
             }.onFailure { HonmaniLog.w(TAG, "Could not read the Mihon backup", it) }.getOrNull()
             if (candidate != null && candidate.file.modified >= (_ahead.value?.file?.modified ?: 0L)) _ahead.value = candidate
@@ -160,7 +174,31 @@ class MangaFolders(
         return MangaScanResult(scanned, series, unreadable)
     }
 
+    private fun open(tree: DocumentTree, backup: ScannedTachibk): InputStream? =
+        backup.localFile?.takeIf { it.isFile }?.inputStream() ?: tree.open(backup.id)
+
+    /** Writes what was read here and not in Mihon, going by its newest backup, to [target]; null if none can be read. */
+    suspend fun progressForMihon(target: File): MihonProgress? = withContext(Dispatchers.IO) {
+        val watched = store.watchedFolders().mapTo(HashSet()) { it.id }
+        val (handle, backup) = newestBackups.filterKeys { it in watched }.values.maxByOrNull { it.second.modified } ?: return@withContext null
+        try {
+            val bytes = openTree(handle)?.let { open(it, backup) }?.use { it.readBytesAtMost(MAX_BACKUP_BYTES) } ?: return@withContext null
+            val progress = TachibkProgress.build(bytes, store.state.value)
+            if (progress != null) {
+                target.parentFile?.mkdirs()
+                target.writeBytes(progress.bytes)
+            }
+            MihonProgress(progress?.chapterCount ?: 0, target, backup.name, backup.modified)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            HonmaniLog.w(TAG, "Could not make a backup for Mihon", e)
+            null
+        }
+    }
+
     private companion object {
+        const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
         const val TAG = "Honmani.manga.folders"
     }
 }

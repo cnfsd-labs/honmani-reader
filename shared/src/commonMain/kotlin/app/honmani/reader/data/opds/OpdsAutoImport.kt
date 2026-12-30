@@ -1,5 +1,6 @@
 package app.honmani.reader.data.opds
 
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import app.honmani.reader.data.library.BookDao
 import app.honmani.reader.data.library.BookEntity
@@ -349,6 +350,7 @@ class OpdsAutoImport(
                 syncProgress(book)
                 return true
             }
+            if (result is BookImporter.Result.NoSpace) throw IOException("Not enough free space")
             // A copy of a book already in the library, or a file the library can't read: don't
             // download it again on every start.
             bookDao.insertRemoved(RemovedBookEntity(BookSource.OPDS, entry.id, now()))

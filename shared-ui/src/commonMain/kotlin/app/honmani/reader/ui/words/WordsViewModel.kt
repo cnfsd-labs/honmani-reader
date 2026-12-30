@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.words
 
+import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -766,10 +767,18 @@ class WordsViewModel(
                         }
                     },
                     writePackage = { uri, list, onProgress ->
-                        val out = withContext(Dispatchers.IO) {
-                            container.openOutput(uri)
-                        } ?: throw IOException("Cannot write $uri")
-                        out.use { container.ankiExporter.ankiPackage(list, it, onProgress) }
+                        // Made apart and copied when it is complete: opening empties a file the reader picked to overwrite.
+                        val made = File(container.cacheDir, "words-export.apkg")
+                        try {
+                            val problem = withContext(Dispatchers.IO) { made.outputStream() }.use { container.ankiExporter.ankiPackage(list, it, onProgress) }
+                            withContext(Dispatchers.IO) {
+                                val out = container.openOutput(uri) ?: throw IOException("Cannot write $uri")
+                                out.use { to -> made.inputStream().use { it.copyTo(to) } }
+                            }
+                            problem
+                        } finally {
+                            made.delete()
+                        }
                     },
                     deleteDocument = { uri -> withContext(Dispatchers.IO) { container.deleteOutput(uri) } },
                     reportAway = { outcome -> showAwayOutcome(Messages(container), outcome) },

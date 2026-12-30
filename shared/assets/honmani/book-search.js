@@ -7,8 +7,8 @@
  * it saves ttu's bookmark (library-bridge.js setBookmark) and reloads the page, where ttu
  * restores the bookmark in either reading mode and writing direction.
  *
- *   honmaniSearch.reload({ before, match })
- *     Remembers the hit for the next page load and reloads (just reloads if `match` is blank). Once ttu has laid the book out, the
+ *   honmaniSearch.reload({ id, before, match })
+ *     Remembers the hit for the next page load and reloads (just reloads if `match` is blank), or opens the book `id` if the page is not at it. Once ttu has laid the book out, the
  *     hit is marked for a moment: `match` preceded by the `before` letters (blanks aside; the
  *     match alone if that is not on screen), the first one on screen.
  *   honmaniSearch.markOnScreen({ before, match })
@@ -26,7 +26,7 @@
   const BOOK_ROOT_SELECTOR = '.book-content';
   /** ttu's full-screen spinner while it lays out a book. */
   const SPINNER_SELECTOR = 'div.fixed.inset-0.text-7xl';
-  const { SKIPPED_SELECTOR, onScreen, textData, firstCharOnScreen } = window.honmaniText;
+  const { SKIPPED_SELECTOR, onScreen, textData, firstCharOnScreen, bookId } = window.honmaniText;
   const POLL_MS = 150;
   const GIVE_UP_MS = 15000;
   const MARK_MS = 3000;
@@ -125,10 +125,16 @@
   }
 
   function reload(hit) {
+    // Another page than the book's (the library, or another book): the book opens instead, at the same place.
+    const load = () => {
+      const id = Number(hit && hit.id);
+      if (id > 0 && bookId() !== id) window.location.replace(`/b?id=${id}`);
+      else window.location.reload();
+    };
     // A jump without text to look for (a slider, a bookmark in a book that could not be read):
     // the page opens where ttu puts it, with nothing marked and no pages turned.
     if (!stripped(hit && hit.match)) {
-      window.location.reload();
+      load();
       return;
     }
     try {
@@ -136,7 +142,7 @@
     } catch (error) {
       // No storage: the page still opens at the hit, only unmarked.
     }
-    window.location.reload();
+    load();
   }
 
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));

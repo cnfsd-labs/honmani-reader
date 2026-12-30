@@ -289,7 +289,12 @@ class ReviewSession(
         val cards = HashMap<Long, ReviewCardEntity?>()
         val kept = (session.earlier + session.actions).takeLastWhile { action ->
             val id = action.item.word.id
-            val stands = action.first || action.review != null && (if (id in cards) cards[id] else reviews.card(id)) == action.after
+            val now = if (id in cards) cards[id] else reviews.card(id)
+            val stands = when {
+                // A first pass changed no card; the word may have been removed or left out of the reviews since.
+                action.first -> now == action.before && words.find(id)?.ignored == false
+                else -> action.review != null && now == action.after
+            }
             if (stands) cards[id] = action.before
             stands
         }

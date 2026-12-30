@@ -47,7 +47,11 @@ interface ReviewDao : TombstoneWriter {
     @Query("SELECT COUNT(*) FROM review_card")
     fun observeCardCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM review_card WHERE state = 'REVIEW'")
+    /** The cards Honmani asks, for what it says about them all: not those left to Anki or of ignored words. */
+    @Query("SELECT c.* FROM review_card c JOIN word w ON w.id = c.word_id WHERE w.scheduler = 'HONMANI' AND w.ignored = 0")
+    fun observeAsked(): Flow<List<ReviewCardEntity>>
+
+    @Query("SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE c.state = 'REVIEW' AND w.scheduler = 'HONMANI' AND w.ignored = 0")
     fun observeCardsInReviewCount(): Flow<Int>
 
     /** Creates the card if the word has none; -1 if it already has one. */
@@ -134,13 +138,13 @@ interface ReviewDao : TombstoneWriter {
 
     /** Words with a review since [from] (the start of today), and whether they had one before. */
     @Query(
-        "SELECT l.word_id AS wordId, (SELECT MIN(r.at) FROM review_log r WHERE r.word_id = l.word_id) < :from AS carried " +
+        "SELECT l.word_id AS wordId, (SELECT MIN($BEFORE) FROM review_log r WHERE r.word_id = l.word_id) < :from AS carried " +
             "FROM review_log l WHERE l.at >= :from GROUP BY l.word_id",
     )
     fun observeReviewedSince(from: Long): Flow<List<ReviewedToday>>
 
     @Query(
-        "SELECT l.word_id AS wordId, (SELECT MIN(r.at) FROM review_log r WHERE r.word_id = l.word_id) < :from AS carried " +
+        "SELECT l.word_id AS wordId, (SELECT MIN($BEFORE) FROM review_log r WHERE r.word_id = l.word_id) < :from AS carried " +
             "FROM review_log l WHERE l.at >= :from GROUP BY l.word_id",
     )
     suspend fun reviewedSince(from: Long): List<ReviewedToday>
@@ -153,7 +157,7 @@ interface ReviewDao : TombstoneWriter {
     /** Introduced cards not reviewed yet, in the order they were introduced. */
     @Transaction
     @Query(
-        "SELECT c.* FROM review_card c JOIN word w ON w.id = c.word_id WHERE c.state = 'NEW' AND w.scheduler = 'HONMANI' AND w.ignored = 0 " +
+        "SELECT c.* FROM review_card c JOIN word w ON w.id = c.word_id WHERE c.state = 'NEW' AND w.scheduler = 'HONMANI' AND w.ignored = 0 AND $TO_START " +
             "AND (c.buried_until IS NULL OR c.buried_until <= :now) ORDER BY c.added_at, c.word_id LIMIT :limit",
     )
     suspend fun newCards(now: Long, limit: Int): List<CardWithWord>
@@ -184,7 +188,7 @@ interface ReviewDao : TombstoneWriter {
 
     /** Introduced, not yet reviewed and not buried at [now]. */
     @Query(
-        "SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE c.state = 'NEW' AND w.scheduler = 'HONMANI' AND w.ignored = 0 " +
+        "SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE c.state = 'NEW' AND w.scheduler = 'HONMANI' AND w.ignored = 0 AND $TO_START " +
             "AND (c.buried_until IS NULL OR c.buried_until <= :now)",
     )
     fun observeNewCardCount(now: Long): Flow<Int>
@@ -265,8 +269,14 @@ private const val DUE =
     "c.state = 'REVIEW' AND w.scheduler = 'HONMANI' AND w.ignored = 0 AND c.due < :cutoff AND (c.buried_until IS NULL OR c.buried_until <= :now) " +
         "AND c.stability < ${ReviewRules.RETIRE_AFTER_DAYS}"
 
+/** When the review before log row `r` was, or its own time without one: a card carried over from Anki was learned before its first row here. */
+private const val BEFORE = "(r.at - r.elapsed_days * 86400000)"
+
 /** The word of log row `l` had a review before `:from`. Looks only at words reviewed since, not at the whole log. */
-private const val REVIEWED_BEFORE = "EXISTS (SELECT 1 FROM review_log r WHERE r.word_id = l.word_id AND r.at < :from)"
+private const val REVIEWED_BEFORE = "EXISTS (SELECT 1 FROM review_log r WHERE r.word_id = l.word_id AND $BEFORE < :from)"
+
+/** A card to start: of a word being learned, or of a known one the reader started over. */
+private const val TO_START = "(w.status = 'LEARNING' OR EXISTS (SELECT 1 FROM review_log r WHERE r.word_id = w.id))"
 
 /** Words of grammar, tapped by mistake more often than to learn them: no card of their own, unless they are starred. */
 private const val PARTICLES =

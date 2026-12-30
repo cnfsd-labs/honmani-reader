@@ -461,7 +461,7 @@ class ReaderViewModelTest {
         val undone = mutableListOf<String?>()
         val words = mutableSetOf<String>()
         val model = ReaderViewModel(
-            lookup = { _, _ -> LookupResult(listOf(entry("歯", "は"), entry("葉", "は"))) },
+            lookup = { _, _ -> LookupResult(listOf(entry("歯", "は"), entry("葉", "は")).map { it.copy(inflections = emptyList()) }) },
             compute = Dispatchers.Unconfined,
             recordLookup = {
                 val key = WordRepository.key(it.expression, it.reading)

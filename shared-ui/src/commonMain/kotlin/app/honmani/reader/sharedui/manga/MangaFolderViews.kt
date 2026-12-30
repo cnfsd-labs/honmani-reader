@@ -1,13 +1,5 @@
 package app.honmani.reader.sharedui.manga
 
-import app.honmani.reader.sharedui.resources.manga_add_server_details
-import app.honmani.reader.sharedui.resources.catalog_add_manga_title
-import app.honmani.reader.sharedui.resources.ic_cloud
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import app.honmani.reader.ui.library.CatalogRows
-import app.honmani.reader.data.opds.OpdsCatalog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -15,9 +7,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,21 +31,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaWatchedFolder
+import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_remove
+import app.honmani.reader.sharedui.resources.catalog_add_manga_title
 import app.honmani.reader.sharedui.resources.ic_book_file
+import app.honmani.reader.sharedui.resources.ic_cloud
 import app.honmani.reader.sharedui.resources.ic_folder
 import app.honmani.reader.sharedui.resources.manga_add_folder
 import app.honmani.reader.sharedui.resources.manga_add_folder_details
+import app.honmani.reader.sharedui.resources.manga_add_server_details
 import app.honmani.reader.sharedui.resources.manga_folder_backup
 import app.honmani.reader.sharedui.resources.manga_folder_choose
 import app.honmani.reader.sharedui.resources.manga_folder_choose_message
@@ -64,15 +64,22 @@ import app.honmani.reader.sharedui.resources.manga_import_file_details
 import app.honmani.reader.sharedui.resources.manga_online_covers_agree
 import app.honmani.reader.sharedui.resources.manga_online_covers_ask
 import app.honmani.reader.sharedui.resources.manga_online_covers_ask_title
+import app.honmani.reader.sharedui.resources.manga_open_mihon
 import app.honmani.reader.sharedui.resources.manga_refresh
 import app.honmani.reader.sharedui.resources.manga_refresh_details
+import app.honmani.reader.sharedui.resources.manga_to_mihon
+import app.honmani.reader.sharedui.resources.manga_to_mihon_count
+import app.honmani.reader.sharedui.resources.manga_to_mihon_details
+import app.honmani.reader.sharedui.resources.manga_to_mihon_message
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.library.CatalogRows
 import app.honmani.reader.ui.settings.SettingsEntry
 import app.honmani.reader.ui.settings.SettingsSwitchRow
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -128,7 +135,7 @@ fun MangaFolderRow(folder: MangaWatchedFolder, newestBackup: Long?, onRemove: ()
                 WatchedFolder.pathOf(folder.treeHandle)?.takeIf { it != folder.displayName }?.let { Text(it) }
                 when {
                     newestBackup != null && newestBackup > 0L ->
-                        Text(stringResource(Res.string.manga_folder_backup, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(newestBackup))))
+                        Text(stringResource(Res.string.manga_folder_backup, dateAndTime(newestBackup)))
                     // Only where one could be expected: a folder without Mihon has no read marks to miss.
                     MangaShelf.hidesMihonBackups(folder) || (newestBackup == 0L && folder.displayName.equals("mihon", ignoreCase = true)) ->
                         Text(stringResource(Res.string.manga_folder_no_backup), color = MaterialTheme.colorScheme.error)
@@ -176,6 +183,8 @@ internal fun AddMangaSheet(
     onAddServer: () -> Unit,
     /** Null: no folder and no followed series could have something new. */
     onRefresh: (() -> Unit)?,
+    /** Null: Mihon isn't installed, or none of its backups is in the folders. */
+    onSendToMihon: (() -> Unit)?,
     onRemoveFolder: (MangaWatchedFolder) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -216,6 +225,15 @@ internal fun AddMangaSheet(
                     supportingContent = { Text(stringResource(Res.string.manga_refresh_details)) },
                     colors = colors,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onRefresh),
+                )
+            }
+            if (onSendToMihon != null) {
+                ListItem(
+                    leadingContent = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null) },
+                    headlineContent = { Text(stringResource(Res.string.manga_to_mihon)) },
+                    supportingContent = { Text(stringResource(Res.string.manga_to_mihon_details)) },
+                    colors = colors,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onSendToMihon),
                 )
             }
             if (folders.isNotEmpty()) {
@@ -269,3 +287,22 @@ internal fun OnlineCoversDialog(onClose: () -> Unit) {
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
+
+/** Says what happens in Mihon before it opens. */
+@Composable
+internal fun SendToMihonDialog(progress: MihonProgress, onOpen: () -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(Res.string.manga_to_mihon)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(pluralStringResource(Res.plurals.manga_to_mihon_count, progress.chapterCount, progress.chapterCount, dateAndTime(progress.backupTime)))
+                Text(stringResource(Res.string.manga_to_mihon_message), modifier = Modifier.padding(top = 12.dp))
+            }
+        },
+        confirmButton = { TextButton(onClick = onOpen) { Text(stringResource(Res.string.manga_open_mihon)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.action_cancel)) } },
+    )
+}
+
+internal fun dateAndTime(time: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(time))

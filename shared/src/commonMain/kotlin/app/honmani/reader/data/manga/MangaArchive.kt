@@ -69,6 +69,9 @@ object NaturalOrderComparator : Comparator<String> {
     }
 }
 
+/** Enough for the smallest furigana of a scan, and no more memory than an old phone has. */
+const val MAX_PAGE_PIXELS = 16_000_000L
+
 /** Reference to one sorted page inside a manga chapter (archive entry or loose image file). */
 data class MangaPageRef(
     val index: Int,
@@ -90,7 +93,7 @@ interface MangaChapterSource : AutoCloseable {
 
     fun decodePage(pageIndex: Int, maxDimension: Int = 0): RgbImage? {
         val bytes = readPageBytes(pageIndex) ?: return null
-        return PlatformImages.decode(bytes, maxDimension)
+        return PlatformImages.decode(bytes, maxDimension, MAX_PAGE_PIXELS)
     }
 }
 

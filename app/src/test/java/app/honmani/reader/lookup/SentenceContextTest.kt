@@ -180,4 +180,36 @@ class SentenceContextTest {
         assertNull(note("|牛さん", "牛"))
         assertNull(note("|牛乳を", "牛"))
     }
+
+    /** What is found first at the | of [sentence] among [words], each written there as [source]. */
+    private fun meant(sentence: String, source: String, vararg words: LookupEntry) = at(sentence, *words).entries.first().also { assertEquals(source, it.source) }.term.expression
+
+    @Test
+    fun wordsInKanaAreToldApartByTheSentence() {
+        val live = arrayOf(entry("すむ", "済む", "すむ", "v5"), entry("すむ", "住む", "すむ", "v5"))
+        assertEquals("住む", meant("海に　|すむ　けもの", "すむ", *live))
+        assertEquals("済む", meant("泣かずに|すむ", "すむ", *live))
+        val ask = arrayOf(entry("たずねました", "訪ねる", "たずねる", "v1"), entry("たずねました", "尋ねる", "たずねる", "v1"))
+        assertEquals("尋ねる", meant("と、|たずねました。", "たずねました", *ask))
+        assertEquals("訪ねる", meant("おばさんの家を|たずねました。", "たずねました", *ask))
+        val go = arrayOf(entry("いえ", "言う", "いう", "v5", Inflection.IMPERATIVE), entry("いえ", "家", "いえ"))
+        assertEquals("家", meant("このへんには|いえがなく", "いえ", *go))
+        assertEquals("言う", meant("はっきり|いえ！", "いえ", *go))
+        val hole = arrayOf(entry("あなた", "貴方", "あなた"), entry("あな", "穴", "あな"))
+        assertEquals("a longer word stays", "貴方", meant("あのすずめが、|あなたに", "あなた", *hole))
+    }
+
+    @Test
+    fun aCounterInKanaAfterANumber() {
+        val sheets = arrayOf(entry("まい", "まい", "まい"), entry("まい", "枚", "まい"))
+        assertEquals("枚", meant("鳥の羽を三|まい、空へ", "まい", *sheets))
+        assertEquals("まい", meant("そうは|まい、と", "まい", *sheets))
+        val order = arrayOf(entry("ばんめ", "番目", "ばんめ"), entry("ばん", "番", "ばん"))
+        assertEquals("番目", meant("三|ばんめの王子", "ばんめ", *order))
+    }
+
+    @Test
+    fun aNameBeforeAParticle() {
+        assertEquals(SentenceNote.NAME, at("|孝吉が、へやで", entry("孝", "孝", "こう")).note)
+    }
 }

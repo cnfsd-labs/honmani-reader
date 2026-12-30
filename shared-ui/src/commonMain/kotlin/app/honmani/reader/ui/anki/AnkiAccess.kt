@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.anki
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -91,14 +92,16 @@ expect fun rememberAnkiAccess(reads: Boolean = false): AnkiAccess
 
 /**
  * [rememberAnkiAccess] for actions that make a card. Before the very first card, a reader who already
- * mines with a well-known note type (Lapis, say) is asked once whether to use it.
+ * mines with a well-known note type (Lapis, say) is asked once whether to use it. [onAsking] hears of that dialog,
+ * for a screen with a native view, which would lie above it.
  */
 @Composable
-fun rememberCardAccess(): AnkiAccess {
+fun rememberCardAccess(onAsking: (Boolean) -> Unit = {}): AnkiAccess {
     val container = LocalHonmaniContainer.current
     val access = rememberAnkiAccess()
     val scope = rememberCoroutineScope()
     var question by remember { mutableStateOf<CardStyleQuestion?>(null) }
+    LaunchedEffect(question != null) { onAsking(question != null) }
     question?.let { asked ->
         var deck by remember(asked) { mutableStateOf(container.ankiSettings.deck.value) }
         var picking by remember(asked) { mutableStateOf(false) }

@@ -162,11 +162,12 @@ internal fun MangaBubbleSheet(
         }
     }
 
+    val mangaOcrInstalled by container.mangaOcrModelStore.isInstalled.collectAsState()
     // Reading the bubble again is a matter of the word's menu: rarely wanted, and a sign beside the cross said little.
     val reread = BubbleReread(
         readBy = stringResource(Res.string.manga_read_by, stringResource(MangaViewerState.ocrSourceLabel(engine))),
         ways = buildList {
-            add(BubbleRereadWay(stringResource(Res.string.manga_reread_wider)) { triggerReread(MangaOcrSource.LOCAL_MANGA_OCR) })
+            if (mangaOcrInstalled) add(BubbleRereadWay(stringResource(Res.string.manga_reread_wider)) { triggerReread(MangaOcrSource.LOCAL_MANGA_OCR) })
             if (ndlInstalled) {
                 add(
                     BubbleRereadWay(stringResource(Res.string.manga_reread_with, stringResource(Res.string.manga_source_ndlocr))) {
@@ -314,7 +315,7 @@ internal fun MangaBubbleSheet(
         val highestYet = remember(request.pageIndex, request.bubbleBox) { floatArrayOf(0f) }
         val settling = remember { arrayOf<Job?>(null) }
         val settleSpec = motionSpring<Float>(stiffness = Spring.StiffnessMedium)
-        val enlarged by remember(heights.expanded) { derivedStateOf { (pulled ?: 0f) > (natural[0] + heights.expanded) / 2 } }
+        val enlarged by remember(heights.expanded, request.pageIndex, request.bubbleBox) { derivedStateOf { (pulled ?: 0f) > (natural[0] + heights.expanded) / 2 } }
 
         fun settleAt(target: Float, velocity: Float = 0f) {
             val from = pulled ?: natural[0]

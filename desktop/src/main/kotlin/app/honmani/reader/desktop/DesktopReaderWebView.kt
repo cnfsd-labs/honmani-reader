@@ -1,5 +1,10 @@
 package app.honmani.reader.desktop
 
+import app.honmani.reader.ui.theme.LocalBookColors
+import kotlinx.serialization.json.JsonPrimitive
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.collectAsState
 import app.honmani.reader.sharedui.resources.desktop_webview_download
 import app.honmani.reader.sharedui.resources.desktop_webview_unsupported_text
 import app.honmani.reader.sharedui.resources.desktop_webview_unsupported_title
@@ -147,6 +152,17 @@ fun DesktopReaderWebView(
         }
     }
 
+    // What ends a sentence, and the accent of ttu's settings, as in Android's ReaderWebView.
+    val sentenceEnds by container.ankiSettings.sentenceEnds.collectAsState()
+    val currentSentenceEnds by rememberUpdatedState(sentenceEnds)
+    LaunchedEffect(sentenceEnds) {
+        val h = handleRef.get()
+        if (h > 0L) NativeWin32Bridge.evalJs(h, sentenceEndsScript(sentenceEnds))
+    }
+    val accent = LocalBookColors.current.primary
+    val onAccent = LocalBookColors.current.onPrimary
+    LaunchedEffect(accent, onAccent) { container.ttuLibrary.setAccent(accent.toHex(), onAccent.toHex()) }
+
     LaunchedEffect(pageMessages) {
         pageMessages.collect {
             NativeWin32Bridge.postMessage(handleRef.get(), it)
@@ -272,6 +288,7 @@ fun DesktopReaderWebView(
                         override fun onNavigationCompleted(url: String, success: Boolean) {
                             val handle = handleRef.get()
                             if (!success || handle <= 0L) return
+                            NativeWin32Bridge.evalJs(handle, sentenceEndsScript(currentSentenceEnds))
                             container.ttuLibrary.attach(
                                 object : TtuPage {
                                     override fun evaluate(script: String) {
@@ -345,6 +362,10 @@ fun DesktopReaderWebView(
         },
     )
 }
+
+private fun sentenceEndsScript(ends: String) = "window.honmaniSentenceEnds = ${JsonPrimitive(ends)};"
+
+private fun Color.toHex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
 
 private suspend fun evaluate(handle: Long, script: String): String? {
     val deferred = CompletableDeferred<String?>()

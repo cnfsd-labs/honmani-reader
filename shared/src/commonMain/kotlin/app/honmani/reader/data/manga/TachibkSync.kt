@@ -122,14 +122,7 @@ class TachibkSync(
         library: MangaLibrarySnapshot = libraryStore.state.value,
     ): TachibkDiff {
         val sourcesById = backup.sources.associate { it.sourceId to it.name }
-        val seriesById = library.series.associateBy { it.seriesId }
-        val seriesByNormTitle = HashMap<String, MangaSeries>(library.series.size * 2)
-        for (series in library.series) {
-            seriesByNormTitle.putIfAbsent(MangaSeriesId.normalizeTitle(series.title), series)
-            for (alt in series.altTitles) {
-                seriesByNormTitle.putIfAbsent(MangaSeriesId.normalizeTitle(alt), series)
-            }
-        }
+        val findSeries = seriesFinder(library)
         val chaptersByKey = library.chapters.associateBy { it.seriesId to it.canonicalChapterKey }
 
         val updates = ArrayList<TachibkChapterUpdate>()
@@ -138,9 +131,7 @@ class TachibkSync(
         for (manga in backup.manga) {
             if (manga.title.isBlank()) continue
             val directId = MangaSeriesId.of(manga.title)
-            val existingSeries = seriesById[directId]
-                ?: seriesByNormTitle[MangaSeriesId.normalizeTitle(manga.title)]
-                ?: manga.altTitles.firstNotNullOfOrNull { seriesByNormTitle[MangaSeriesId.normalizeTitle(it)] }
+            val existingSeries = findSeries(manga)
 
             val targetSeriesId = existingSeries?.seriesId ?: directId
             val sourceName = sourcesById[manga.source]?.takeIf { it.isNotBlank() }
@@ -151,7 +142,7 @@ class TachibkSync(
             for (ch in manga.chapters) {
                 if (!ch.read && ch.lastPageRead <= 0) continue
                 val num = resolveChapterNumber(ch)
-                val canonicalKey = MangaChapterKeys.canonicalKey(ch.name.ifBlank { ch.url }, num)
+                val canonicalKey = canonicalKeyOf(ch)
                 val prev = bestByCanonicalKey[canonicalKey]?.first
                 if (prev == null || isFurther(ch, prev)) {
                     bestByCanonicalKey[canonicalKey] = ch to num
@@ -314,13 +305,6 @@ class TachibkSync(
         )
     }
 
-    private fun resolveChapterNumber(ch: TachibkChapter): Float? {
-        if (ch.chapterNumber.isFinite() && ch.chapterNumber >= 0f) {
-            return ch.chapterNumber
-        }
-        return MangaChapterKeys.parseChapterNumber(ch.name, ch.number)
-    }
-
     private fun isFurther(candidate: TachibkChapter, current: TachibkChapter): Boolean {
         if (candidate.read && !current.read) return true
         if (!candidate.read && current.read) return false
@@ -328,6 +312,35 @@ class TachibkSync(
     }
 
     companion object {
+        /** The series of [library] a manga of a backup is, by its title or another of its titles. */
+        internal fun seriesFinder(library: MangaLibrarySnapshot): (TachibkManga) -> MangaSeries? {
+            val byId = library.series.associateBy { it.seriesId }
+            val byTitle = HashMap<String, MangaSeries>(library.series.size * 2)
+            for (series in library.series) {
+                byTitle.putIfAbsent(MangaSeriesId.normalizeTitle(series.title), series)
+                for (alt in series.altTitles) byTitle.putIfAbsent(MangaSeriesId.normalizeTitle(alt), series)
+            }
+            return { manga ->
+                if (manga.title.isBlank()) {
+                    null
+                } else {
+                    byId[MangaSeriesId.of(manga.title)]
+                        ?: byTitle[MangaSeriesId.normalizeTitle(manga.title)]
+                        ?: manga.altTitles.firstNotNullOfOrNull { byTitle[MangaSeriesId.normalizeTitle(it)] }
+                }
+            }
+        }
+
+        internal fun canonicalKeyOf(chapter: TachibkChapter): String =
+            MangaChapterKeys.canonicalKey(chapter.name.ifBlank { chapter.url }, resolveChapterNumber(chapter))
+
+        private fun resolveChapterNumber(ch: TachibkChapter): Float? {
+            if (ch.chapterNumber.isFinite() && ch.chapterNumber >= 0f) {
+                return ch.chapterNumber
+            }
+            return MangaChapterKeys.parseChapterNumber(ch.name, ch.number)
+        }
+
         const val KEY_AUTO_APPLY = "mihon_tachibk_auto_apply"
         private const val MAX_PROMPTED_FINGERPRINTS = 20
         const val KEY_LAST_PROMPTED_FINGERPRINT = "mihon_tachibk_last_prompted_fingerprint"

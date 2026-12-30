@@ -235,7 +235,9 @@ class AnkiDroid(context: Context) : AnkiApi, AnkiReviews {
         val found = mutableSetOf<Long>()
         for (chunk in ids.distinct().chunked(NOTE_CHUNK)) {
             // Anki's own search syntax ("nid:1,2,3"), which the notes URI takes as its selection.
-            val notes = readNotes(NOTES, "nid:" + chunk.joinToString(",")) ?: return null
+            val notes = readNotes(NOTES, "nid:" + chunk.joinToString(","))
+                // Without hits there is no cursor, and none without AnkiDroid either: the cards are gone only if it answers.
+                ?: if (deckNames().isEmpty()) return null else emptyList()
             notes.forEach { found += it.id }
         }
         return found
@@ -243,7 +245,7 @@ class AnkiDroid(context: Context) : AnkiApi, AnkiReviews {
 
     override fun notes(noteType: Long): List<AnkiNote>? = readNotes(NOTES_V2, "$NOTE_TYPE=$noteType")
 
-    override fun deckNotes(deck: String): List<AnkiNote>? = readNotes(NOTES, inDeck(deck))
+    override fun deckNotes(deck: String): List<AnkiNote>? = readNotes(NOTES, inDeck(deck)) ?: emptyList<AnkiNote>().takeIf { deckNames().isNotEmpty() }
 
     // AnkiDroid answers a search without hits with no cursor at all; a search it can't do throws.
     override fun deckNoteIds(deck: String, search: String): Set<Long>? =

@@ -524,7 +524,8 @@ class DictionaryLookupTest {
         val result = counted.lookup("はまだ学校に")
         assertEquals("は" to "は", result.entries.first().let { it.term.expression to it.source })
         assertEquals(listOf("は", "浜"), result.entries.map { it.term.expression }.distinct())
-        assertEquals(2, terms.queries)
+        // Before a kanji a third, whether the kana are part of its word (きょ年).
+        assertEquals(3, terms.queries)
         assertEquals(0, terms.fullLoads)
 
         terms.queries = 0
@@ -537,7 +538,7 @@ class DictionaryLookupTest {
         terms.queries = 0
         terms.fullLoads = 0
         assertEquals("浜" to "はま", counted.lookup("はま学校").entries.first().let { it.term.expression to it.source })
-        assertEquals(2, terms.queries)
+        assertEquals(3, terms.queries)
         assertEquals(0, terms.fullLoads)
 
         counted.warmUp()
@@ -1177,5 +1178,26 @@ class DictionaryLookupTest {
 
         assertTrue(plan, plan.contains("index_term_expression"))
         assertTrue(plan, plan.contains("index_term_reading"))
+    }
+
+    @Test
+    fun wordsWrittenPartlyInKana() = runTest {
+        install(
+            "words",
+            listOf("日", "にち", "n", 200, "day"), listOf("日曜", "にちよう", "n", 200, "Sunday"), listOf("日曜日", "にちようび", "n", 200, "Sunday"),
+            listOf("気", "き", "n", 200, "spirit"), listOf("気持ち", "きもち", "n", 200, "feeling"),
+            listOf("年", "ねん", "n", 200, "year"), listOf("去年", "きょねん", "n", 200, "last year"),
+            listOf("人", "じん", "n", 200, "person"), listOf("人外", "じんがい", "n", 200, "outside"),
+            listOf("心", "こころ", "n", 200, "heart"), listOf("真心", "まごころ", "n", 200, "sincerity"),
+            listOf("汚点", "おてん", "n", 200, "stain"), listOf("点", "てん", "n", 200, "point"),
+        )
+        suspend fun first(text: String) = lookup.lookup(text).entries.firstOrNull()?.let { it.source to it.term.expression }
+        assertEquals("日よう日" to "日曜日", first("日よう日の朝"))
+        assertEquals("気もち" to "気持ち", first("気もちがいい"))
+        assertEquals("きょ年" to "去年", first("きょ年の夏"))
+        assertEquals("ま心" to "真心", first("ま心をこめて"))
+        assertEquals("が follows the word", "人" to "人", first("人がいる"))
+        assertEquals("お is no part of a word", null, first("お点だ")?.takeIf { it.second == "汚点" })
+        assertEquals(true, lookup.lookup("気もちが").entries.first().mixedSpelling)
     }
 }

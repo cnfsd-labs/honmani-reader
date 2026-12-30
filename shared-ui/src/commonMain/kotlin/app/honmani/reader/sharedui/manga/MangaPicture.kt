@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.data.manga.MAX_PAGE_PIXELS
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
@@ -140,7 +141,7 @@ class MangaPictures(private val container: HonmaniContainer, private val store: 
 
     /** The reader wants [part] of [source] on the card. */
     suspend fun choose(sentence: ReviewSentence, source: Source, part: MangaBox) = change(sentence) {
-        PlatformImages.decode(source.bytes)?.let { store.put(sentence, jpeg(it, part), within(source.word, part), chosen = true) }
+        PlatformImages.decode(source.bytes, maxPixels = MAX_PAGE_PIXELS)?.let { store.put(sentence, jpeg(it, part), within(source.word, part), chosen = true) }
     }
 
     suspend fun chooseNone(sentence: ReviewSentence) = change(sentence) { store.hide(sentence) }

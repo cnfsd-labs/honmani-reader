@@ -163,12 +163,10 @@ import app.honmani.reader.sharedui.resources.manga_marked_read
 import app.honmani.reader.sharedui.resources.manga_marked_unread
 import app.honmani.reader.sharedui.resources.manga_new_chapters
 import app.honmani.reader.sharedui.resources.manga_none_here
-import app.honmani.reader.sharedui.resources.manga_online_covers_agree
-import app.honmani.reader.sharedui.resources.manga_online_covers_offer
-import app.honmani.reader.sharedui.resources.manga_tracking_offer
-import app.honmani.reader.sharedui.resources.manga_tracking_offer_accept
 import app.honmani.reader.sharedui.resources.manga_not_on_device
 import app.honmani.reader.sharedui.resources.manga_not_on_device_title
+import app.honmani.reader.sharedui.resources.manga_online_covers_agree
+import app.honmani.reader.sharedui.resources.manga_online_covers_offer
 import app.honmani.reader.sharedui.resources.manga_open_mihon_failed
 import app.honmani.reader.sharedui.resources.manga_own_server
 import app.honmani.reader.sharedui.resources.manga_page_of
@@ -187,6 +185,10 @@ import app.honmani.reader.sharedui.resources.manga_sort_added
 import app.honmani.reader.sharedui.resources.manga_sort_new_chapters
 import app.honmani.reader.sharedui.resources.manga_sort_recent
 import app.honmani.reader.sharedui.resources.manga_sort_unread
+import app.honmani.reader.sharedui.resources.manga_to_mihon_nothing
+import app.honmani.reader.sharedui.resources.manga_to_mihon_unreadable
+import app.honmani.reader.sharedui.resources.manga_tracking_offer
+import app.honmani.reader.sharedui.resources.manga_tracking_offer_accept
 import app.honmani.reader.sharedui.resources.sort_easiest
 import app.honmani.reader.sharedui.resources.sort_hardest
 import app.honmani.reader.sharedui.resources.sort_title
@@ -197,13 +199,12 @@ import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.library.ABOVE_TOOLBAR
 import app.honmani.reader.ui.library.ActionTooltip
 import app.honmani.reader.ui.library.BookTitle
+import app.honmani.reader.ui.library.COVER_LEVEL_BOTTOM
 import app.honmani.reader.ui.library.ContinueBubble
 import app.honmani.reader.ui.library.CoverColumns
-import app.honmani.reader.ui.library.COVER_LEVEL_BOTTOM
 import app.honmani.reader.ui.library.CoverProgress
-import app.honmani.reader.ui.library.FinishedSeal
-import app.honmani.reader.ui.library.quietText
 import app.honmani.reader.ui.library.FinishedLink
+import app.honmani.reader.ui.library.FinishedSeal
 import app.honmani.reader.ui.library.ListColumns
 import app.honmani.reader.ui.library.PlaceholderCover
 import app.honmani.reader.ui.library.ReadingStatus
@@ -212,6 +213,7 @@ import app.honmani.reader.ui.library.ShelfRow
 import app.honmani.reader.ui.library.SortMenuButton
 import app.honmani.reader.ui.library.StatusFilters
 import app.honmani.reader.ui.library.ToolbarSearchField
+import app.honmani.reader.ui.library.quietText
 import app.honmani.reader.ui.library.rememberCover
 import app.honmani.reader.ui.library.rememberTuckAway
 import app.honmani.reader.ui.library.tucksAway
@@ -311,6 +313,7 @@ fun MangaShelfScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var forMihon by remember { mutableStateOf<MihonProgress?>(null) }
     var detailsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var shelving by rememberSaveable { mutableStateOf(false) }
@@ -783,8 +786,32 @@ fun MangaShelfScreen(
                 adding = false
                 refresh()
             }.takeIf { library.watchedFolders.isNotEmpty() || following },
+            onSendToMihon = {
+                adding = false
+                libraryScope.launch {
+                    val progress = folders.progressForMihon(File(container.cacheDir, "share/honmani-progress.tachibk"))
+                    when {
+                        progress == null -> messages.showSnackbar(getString(Res.string.manga_to_mihon_unreadable))
+                        progress.chapterCount == 0 -> messages.showSnackbar(getString(Res.string.manga_to_mihon_nothing, dateAndTime(progress.backupTime)))
+                        else -> forMihon = progress
+                    }
+                }
+                Unit
+            }.takeIf { actions.isMihonInstalled() && library.watchedFolders.any { (backups[it.id] ?: 0L) > 0L } },
             onRemoveFolder = folders::remove,
             onDismiss = { adding = false },
+        )
+    }
+    forMihon?.let { progress ->
+        SendToMihonDialog(
+            progress = progress,
+            onOpen = {
+                forMihon = null
+                if (!actions.sendProgressToMihon(progress.file, progress.backupName)) {
+                    libraryScope.launch { messages.showSnackbar(getString(Res.string.manga_open_mihon_failed)) }
+                }
+            },
+            onClose = { forMihon = null },
         )
     }
 

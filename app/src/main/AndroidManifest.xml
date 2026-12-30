@@ -43,6 +43,7 @@
         <package android:name="eu.kanade.tachiyomi.sy" />
         <package android:name="eu.kanade.tachiyomi.j2k" />
         <package android:name="eu.kanade.tachiyomi.az" />
+        <package android:name="app.chimahon" />
     </queries>
 
     <application

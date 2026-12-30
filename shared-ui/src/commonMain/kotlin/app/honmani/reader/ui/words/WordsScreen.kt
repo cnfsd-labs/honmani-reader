@@ -674,7 +674,7 @@ private fun WordsContent(
         var kind by rememberSaveable { mutableStateOf<WordKind?>(null) }
         var pickKind by remember { mutableStateOf(false) }
         // The list as shown: searched, narrowed to a book or a kind and in the chosen order.
-        val shownWords = remember(filter, uiState.learning, uiState.known, uiState.query, uiState.bookWords, sort, kind, uiState.cards.takeIf { kind != null }, dueIds.takeIf { kind != null }) {
+        val shownWords = remember(filter, uiState.learning, uiState.known, uiState.query, uiState.bookWords, sort, kind, uiState.cards.takeIf { kind != null || sort == WordSort.NEXT_REVIEW }, dueIds.takeIf { kind != null }) {
             (if (filter == WordFilter.LEARNING) uiState.learning else uiState.known)
                 ?.let { list -> kind?.let { wanted -> list.filter { wanted.has(it, uiState.cards[it.id], it.id in dueIds) } } ?: list }
                 ?.let { sortWords(filterByBook(filterWords(it, uiState.query), uiState.bookWords), sort) { uiState.cards.nextReview(it) } }

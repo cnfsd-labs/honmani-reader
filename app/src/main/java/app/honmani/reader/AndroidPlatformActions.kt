@@ -288,6 +288,21 @@ class AndroidPlatformActions(
         }.getOrDefault(false) || openMihonApp()
     }
 
+    override fun sendProgressToMihon(backup: File, ownBackupName: String): Boolean {
+        // Backups are called app.mihon_2026-12-30_12-00.tachibk, by the app that wrote them.
+        val writer = ownBackupName.substringBefore('_').takeIf { name -> name in MIHON_PACKAGES && appContext.packageManager.getLaunchIntentForPackage(name) != null }
+        val pkg = writer ?: findInstalledMihonPackage() ?: return false
+        return runCatching {
+            val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}${AnkiDroid.FILE_PROVIDER_SUFFIX}", backup)
+            appContext.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/octet-stream")
+                    .setPackage(pkg)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.isSuccess
+    }
+
     override fun keepScreenOn(on: Boolean) {
         runOnMain {
             if (on) {
@@ -399,6 +414,7 @@ class AndroidPlatformActions(
             "eu.kanade.tachiyomi.sy",
             "eu.kanade.tachiyomi.j2k",
             "eu.kanade.tachiyomi.az",
+            "app.chimahon",
         )
     }
 }
