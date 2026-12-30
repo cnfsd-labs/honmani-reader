@@ -13,7 +13,9 @@
  * position in the book is a document's start plus the count inside it.
  *
  * Page to app: `highlights.request` when a book page is up (the app answers with `highlights`).
- * App to page: `highlights` { sections: [[id, start]...], items: [{ id, start, end, color }] }.
+ * App to page: `highlights` { sections: [[id, start]...], items: [{ id, start, end, color, note }] }
+ * (`note`: true when the reader wrote one; the passage's last character is then marked more strongly:
+ * the WebView paints no line in ::highlight()).
  * For the other scripts, `window.honmaniHighlights`: `measure(range)` (the position and text of a
  * selection), `idAt(node, offset)` (the highlight under a point), `count(text)` and
  * `rangeAt(start, end)` (the Range over those book positions if their section is in the page,
@@ -40,6 +42,8 @@
   const PRIORITY = -2;
   /** The page's colour under the highlights, over the word marks. */
   const BASE_NAME = 'honmani-hl-base';
+  /** The last character of a passage with a note. */
+  const NOTE_NAME = 'honmani-hl-note';
   const BOOK_ROOT_SELECTOR = '.book-content';
   const TEXT_MAX = 200;
   const REBUILD_DELAY_MS = 200;
@@ -59,6 +63,9 @@
 
   const base = new Highlight();
   base.priority = PRIORITY - 1;
+
+  const noted = new Highlight();
+  noted.priority = PRIORITY;
 
   /** id -> start, from the app; null until it answers. */
   let bookId = null;
@@ -261,7 +268,8 @@
     const dark = page !== null && 0.299 * page[0] + 0.587 * page[1] + 0.114 * page[2] < 128;
     const alpha = dark ? 0.36 : 0.28;
     const under = page === null ? '' : `::highlight(${BASE_NAME}) { background-color: rgb(${page.join(', ')}); }\n`;
-    const css = under + NAMES.map((name, i) => `::highlight(${name}) { background-color: rgba(${RGB[i]}, ${alpha}); }`).join('\n');
+    const css = under + NAMES.map((name, i) => `::highlight(${name}) { background-color: rgba(${RGB[i]}, ${alpha}); }`).join('\n')
+      + `\n::highlight(${NOTE_NAME}) { background-color: ${dark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(0, 0, 0, 0.18)'}; }`;
     if (style.textContent !== css) style.textContent = css;
   }
 
@@ -293,7 +301,7 @@
 
   /** Draws the items that lie in the sections now in the page. */
   function rebuild() {
-    for (const highlight of [...highlights, base]) highlight.clear();
+    for (const highlight of [...highlights, base, noted]) highlight.clear();
     drawn = [];
     if (!root || !sections || items.length === 0) return;
     const roots = sectionRoots();
@@ -314,6 +322,10 @@
         for (const piece of ranges) {
           highlight.add(piece);
           base.add(piece);
+        }
+        if (item.note && item.end <= end) {
+          const last = rangeOf(index, to - 1, to);
+          if (last) for (const piece of baseRanges(last)) noted.add(piece);
         }
         drawn.push({ id: item.id, ranges });
       }
@@ -452,6 +464,7 @@
     root = content;
     for (let i = 0; i < COLORS; i++) CSS.highlights.set(NAMES[i], highlights[i]);
     CSS.highlights.set(BASE_NAME, base);
+    CSS.highlights.set(NOTE_NAME, noted);
     writeStyle();
     mutations = new MutationObserver(scheduleRebuild);
     mutations.observe(root, { childList: true, subtree: true });
@@ -465,7 +478,7 @@
     root = null;
     clearTimeout(rebuildTimer);
     indexes.clear();
-    for (const highlight of [...highlights, base]) highlight.clear();
+    for (const highlight of [...highlights, base, noted]) highlight.clear();
     drawn = [];
     requested = false;
     if (clearBook) {

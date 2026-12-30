@@ -78,6 +78,17 @@ class HighlightEditorTest {
     }
 
     @Test
+    fun aNoteMakesTheHighlight_andIsChangedOnIt() {
+        editor.onLookup()
+        editor.controls(selection)!!.onNote("first", HighlightExtent.Sentence)
+
+        assertEquals("first", saved(1).single().note)
+        editor.controls(selection)!!.onNote("second", HighlightExtent.Sentence)
+
+        runBlocking { withTimeout(5_000) { while (container.highlightDao.forBook("hash").single().note != "second") delay(10) } }
+    }
+
+    @Test
     fun aTappedHighlightIsRemoved_andComesBack() {
         editor.onLookup()
         editor.controls(selection)!!.onPick(0, HighlightExtent.Selection)

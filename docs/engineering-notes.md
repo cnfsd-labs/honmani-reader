@@ -11,7 +11,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   closed test (key outside git, testing tracks only; it stops if an earlier version is still in review).
 - **Versions:** AGP 9.5 with built-in Kotlin (no `org.jetbrains.kotlin.android`), Gradle 9.9, Kotlin
   2.5, KSP 2.3 (move together), compileSdk 37.2 (Compose 1.13 needs 37.1+), targetSdk 36 (raise deliberately).
-- **Database:** one Room database, schema version 1 in `app/schemas` (configured by `shared/build.gradle.kts`), manual DI in `AppContainer` / `DesktopContainer`
+- **Database:** one Room database, schema version 2 in `app/schemas` (configured by `shared/build.gradle.kts`), manual DI in `AppContainer` / `DesktopContainer`
   (no Hilt). Version 1 is frozen since 2026-12-22, for the closed test; it was edited in place before, so
   an install from before that day must be uninstalled (identity-hash crash, "Room cannot
   verify the data integrity": dev machines only, since both backup rule files exclude the DB).
@@ -184,6 +184,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   vocabulary estimate and grading keep exact forms.
 - **Colours of a highlight stand under the first word** (`HighlightControls.underWord`): a tap inside one is mostly a question about the word.
   For a new highlight they stand on top, as that is what the long press was for.
+- **Notes on highlights:** the last character of the passage is marked more strongly in the page (no lines in `::highlight()`). A new highlight over older ones takes their notes along. In backup and sync files
+  `note` null means "written before there were notes" and never empties one.
 
 ## Review
 

@@ -1,5 +1,7 @@
 package app.honmani.reader.data
 
+import androidx.sqlite.execSQL
+import androidx.sqlite.SQLiteConnection
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -51,8 +53,7 @@ import app.honmani.reader.data.words.KnownBatchEntity
 import app.honmani.reader.data.words.KnownBatchWordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 
-// Edited in place (version 1) until testers get it (app/schemas/released.txt): from then
-// on every change needs a new version, a migration in MIGRATIONS and a test in
+// A version in app/schemas/released.txt is on people's devices and never edited: every change after it needs a new version, a migration in MIGRATIONS and a test in
 // DatabaseMigrationTest. Users' data must survive updates.
 @Database(
     entities = [
@@ -81,7 +82,7 @@ import app.honmani.reader.data.words.WordLookupEntity
         ReadDayEntity::class,
         TombstoneEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @ConstructedBy(HonmaniDatabaseConstructor::class)
@@ -130,7 +131,14 @@ abstract class HonmaniDatabase : RoomDatabase() {
         const val NAME = "honmani.db"
 
         /** From one schema version to the next, oldest first; see `app/schemas` for each version. */
-        val MIGRATIONS: Array<Migration> = emptyArray()
+        val MIGRATIONS: Array<Migration> = arrayOf(
+            // Notes on highlights.
+            object : Migration(1, 2) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL("ALTER TABLE highlight ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+                }
+            },
+        )
     }
 }
 

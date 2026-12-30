@@ -906,13 +906,14 @@
     <string name="highlight_blue">Blue</string>
     <string name="highlight_pink">Pink</string>
     <string name="highlight_remove">Remove highlight</string>
+    <string name="highlight_note_add">Add a note</string>
+    <string name="highlight_note_hint">Leave it empty to remove the note.</string>
     <string name="highlight_saved">Highlight saved</string>
     <string name="highlight_removed">Highlight removed</string>
-    <string name="highlight_list_empty">No highlights yet. Select text with a long press, then pick a colour in the lookup panel.</string>
+    <string name="highlight_list_empty">No highlights yet. Select text with a long press, then pick a colour in the lookup panel. The pencil there adds a note.</string>
     <string name="highlight_delete">Delete highlight</string>
     <string name="highlight_share">Share highlight</string>
-    <string name="highlight_as_text">As text</string>
-    <string name="highlight_as_picture">As a picture</string>
+    <string name="highlight_share_picture">Share as a picture</string>
     <!-- The screen that shows a highlighted passage as a picture to share, and its three looks. -->
     <string name="highlight_one">Highlight</string>
     <string name="quote_title">Quote picture</string>
@@ -926,7 +927,7 @@
     <!-- The page of bookmarks and highlights in the Windows app -->
     <string name="book_places_open">Bookmarks and highlights</string>
     <string name="book_places_bookmarks_empty">No bookmarks yet. "Add bookmark" saves the place you are at.</string>
-    <string name="book_places_highlights_empty">No highlights yet. Select text in the book with the mouse, then pick a colour beside it.</string>
+    <string name="book_places_highlights_empty">No highlights yet. Select text in the book with the mouse, then pick a colour beside it. The pencil there adds a note.</string>
     <string name="jump_back_message">Jumped to %1$d%</string>
     <string name="reader_menu_way_back">Back to where you were · %1$d%</string>
     <string name="jump_back_action">Back to where you were</string>
@@ -982,7 +983,7 @@
     <string name="refold_nothing">No new reading to export.</string>
     <string name="export_package">Anki package</string>
     <string name="export_package_detail">Cards with sound, pictures and your review progress, for Anki on a computer (.apkg)</string>
-    <string name="export_package_detail_decks">Cards with sound, pictures and your review progress, for Anki on a computer (.apkg). A deck’s words come along once you have started them</string>
+    <string name="export_package_detail_decks">Cards with sound, pictures and your review progress, for Anki on a computer (.apkg). A deck’s words come along once you have started them, as cards of their own beside your deck in Anki. On Android, “Share reviews with AnkiDroid” keeps the deck itself up to date</string>
     <string name="export_own">Only words you looked up</string>
     <string name="export_own_detail">The same package without the words of the Anki decks you added</string>
     <string name="export_text">Text file</string>
@@ -1692,6 +1693,7 @@
         <item quantity="one">%1$d card makes no word of its own: it has none, or repeats one and only adds its meaning there.</item>
         <item quantity="other">%1$d cards make no word of their own: they have none, or repeat one and only add their meaning there.</item>
     </plurals>
+    <string name="deck_share_note">For a deck you also have in AnkiDroid: it stays up to date with your answers here, and those there count here.</string>
     <string name="deck_progress_none">This file holds no review progress: its words start as new. To bring yours, export the deck from Anki with “Include scheduling information” ticked.</string>
     <string name="deck_again">You added this deck before. Its words, pictures and sounds are updated; your progress stays.</string>
     <string name="deck_update">Update the deck</string>
@@ -2659,7 +2661,7 @@
     <string name="sync_question_go">Go to %1$d%</string>
     <string name="backup_title">Back up and restore</string>
     <string name="backup_details">Settings, progress, statistics, words and reviews in one file</string>
-    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them. Anki decks you added are in it, but without their sound and pictures: add the deck’s file again for those, and it goes on where you were.\n\nRestoring adds to what is on this device; it never deletes anything. Review cards in the file replace the same word's card here.</string>
+    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights with your notes, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them. Anki decks you added are in it, but without their sound and pictures: add the deck’s file again for those, and it goes on where you were.\n\nRestoring adds to what is on this device; it never deletes anything. Review cards in the file replace the same word's card here.</string>
     <string name="backup_save">Back up…</string>
     <string name="backup_restore">Restore…</string>
     <string name="backup_working">One moment…</string>

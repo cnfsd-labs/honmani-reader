@@ -1,5 +1,6 @@
 package app.honmani.reader.data.backup
 
+import app.honmani.reader.data.library.HIGHLIGHT_NOTE_MAX
 import app.honmani.reader.anki.AnkiSettings
 import app.honmani.reader.anki.CardAudio
 import app.honmani.reader.anki.CardStyle
@@ -262,7 +263,7 @@ class Backup(
             readingDays = readingDays,
             finishedBooks = tables.finished.map { BackupFinishedBook(it.contentHash, it.title, it.finishedAt) },
             bookmarks = tables.bookmarks.map { BackupBookmark(it.contentHash, it.name, it.characters, it.total, it.createdAt, if (sync != null) it.updatedAt else 0) },
-            highlights = tables.highlights.map { BackupHighlight(it.contentHash, it.start, it.end, it.color, it.text, it.total, it.createdAt, if (sync != null) it.updatedAt else 0) },
+            highlights = tables.highlights.map { BackupHighlight(it.contentHash, it.start, it.end, it.color, it.text, it.total, it.createdAt, if (sync != null) it.updatedAt else 0, it.note) },
             pronunciations = tables.pronunciations.map { BackupPronunciation(it.contentHash, it.text, it.reading, it.createdAt, if (sync != null) it.updatedAt else 0) },
             lookupEvents = lookupEvents,
             words = words,
@@ -481,6 +482,7 @@ class Backup(
                         HighlightEntity(
                             contentHash = it.hash, start = it.start, end = it.end, color = it.color,
                             text = it.text.take(HIGHLIGHT_TEXT_MAX), total = it.total, createdAt = it.createdAt,
+                            note = it.note.orEmpty().take(HIGHLIGHT_NOTE_MAX),
                         )
                     },
             )

@@ -66,6 +66,7 @@ class HighlightEditor(
             onExtentChosen = { settings.setExtent(it.name) },
             onPick = { color, extent -> save(page, extents[extent], color) },
             onRemove = null,
+            onNote = { note, extent -> save(page, extents[extent], color = null, note) },
         )
     }
 
@@ -85,20 +86,22 @@ class HighlightEditor(
                 if (of == lookup) done = Done(Res.string.highlight_removed) { takeBack { dao.put(existing) } }
             }
         },
+        onNote = { note, _ -> scope.launch { dao.setNote(existing.id, note) } },
     )
 
-    private fun save(page: PageHighlights, passage: SelectedPassage, color: Int) {
+    private fun save(page: PageHighlights, passage: SelectedPassage, color: Int?, note: String = "") {
         val of = lookup
         scope.launch {
             made = passage
             val same = page.saved.firstOrNull { it.start == passage.start && it.end == passage.end }
             if (same != null) {
-                dao.setColor(same.id, color)
+                if (color != null) dao.setColor(same.id, color)
+                if (note.isNotBlank()) dao.setNote(same.id, note)
             } else {
                 val saved = dao.saveReplacingOverlaps(
                     HighlightEntity(
-                        contentHash = page.contentHash, start = passage.start, end = passage.end, color = color,
-                        text = passage.text, total = page.total, createdAt = System.currentTimeMillis(),
+                        contentHash = page.contentHash, start = passage.start, end = passage.end, color = color ?: 0,
+                        text = passage.text, total = page.total, createdAt = System.currentTimeMillis(), note = note,
                     ),
                 )
                 if (of == lookup) done = Done(Res.string.highlight_saved) { takeBack { dao.undoSave(saved) } }

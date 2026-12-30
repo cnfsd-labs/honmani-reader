@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.Flow
 /** The longest passage text kept with a highlight (for the list; the range itself is the position). */
 const val HIGHLIGHT_TEXT_MAX = 200
 
+/** The longest note a highlight can have. */
+const val HIGHLIGHT_NOTE_MAX = 2_000
+
 /** How many colours a highlight can have: yellow, green, blue, pink (an index into them). */
 const val HIGHLIGHT_COLORS = 4
 
@@ -44,6 +47,8 @@ data class HighlightEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     /** When the highlight last changed here (epoch ms; 0 = never stamped); the merge keeps the later edit. */
     @ColumnInfo(name = "updated_at", defaultValue = "0") val updatedAt: Long = 0,
+    /** What the reader wrote about the passage; empty without a note. */
+    @ColumnInfo(defaultValue = "") val note: String = "",
 ) {
     /** Where in the book the passage starts, 0 to 100. */
     val percent: Int get() = if (total <= 0) 0 else (start * 100 / total).toInt().coerceIn(0, 100)
@@ -76,6 +81,9 @@ interface HighlightDao : TombstoneWriter {
     @Query("UPDATE highlight SET color = :color, updated_at = :now WHERE id = :id")
     suspend fun setColor(id: Long, color: Int, now: Long = UpdateClock.now())
 
+    @Query("UPDATE highlight SET note = :note, updated_at = :now WHERE id = :id")
+    suspend fun setNote(id: Long, note: String, now: Long = UpdateClock.now())
+
     @Query("SELECT * FROM highlight WHERE id = :id")
     suspend fun byId(id: Long): HighlightEntity?
 
@@ -99,13 +107,15 @@ interface HighlightDao : TombstoneWriter {
     /**
      * Saves a new highlight. A highlight that overlaps older ones of the same book replaces them all,
      * whatever their colour: the newest wins, and a reader never has to untangle layered marks.
+     * Their notes go on in the new one: a wider mark must not lose what was written.
      * One transaction, so a crash never leaves the old ones gone without the new one.
      */
     @Transaction
     suspend fun saveReplacingOverlaps(highlight: HighlightEntity): SavedHighlight {
         val replaced = overlapping(highlight.contentHash, highlight.start, highlight.end)
         for (old in replaced) delete(old.id)
-        return SavedHighlight(put(highlight), replaced)
+        val notes = (replaced.map { it.note } + highlight.note).filter { it.isNotBlank() }.joinToString("\n")
+        return SavedHighlight(put(highlight.copy(note = notes.take(HIGHLIGHT_NOTE_MAX))), replaced)
     }
 
     /** Takes a saved highlight back and restores what it replaced, with their ids, in one transaction. */

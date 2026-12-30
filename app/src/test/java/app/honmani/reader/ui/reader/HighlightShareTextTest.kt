@@ -21,6 +21,12 @@ class HighlightShareTextTest {
     }
 
     @Test
+    fun aNoteStandsUnderItsPassage() {
+        val text = HighlightShareText.all(listOf(highlight("一つ目。").copy(note = " my note "), highlight("二つ目。", 10)), "本")
+        assertEquals("「一つ目。」\nmy note\n\n「二つ目。」\n\n— 本", text)
+    }
+
+    @Test
     fun noTitleLeavesTheDashLineOut() {
         assertEquals("「文。」", HighlightShareText.one(highlight("文。"), " "))
         assertEquals("「文。」", HighlightShareText.one(highlight("文。"), null))

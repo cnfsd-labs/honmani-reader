@@ -58,7 +58,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
+import app.honmani.reader.ui.MessageHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -288,13 +288,13 @@ fun ReaderSettingsScreen(
             }
             // The page didn't answer: the full screen says so.
             LaunchedEffect(state) { if (state == ReaderSettingsState.Unavailable) onShowAll() }
-            SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            MessageHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
         return
     }
     Scaffold(
         topBar = { HonmaniTopAppBar(title = stringResource(Res.string.reader_settings_title), onBack = close) },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { MessageHost(snackbar) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (val current = state) {

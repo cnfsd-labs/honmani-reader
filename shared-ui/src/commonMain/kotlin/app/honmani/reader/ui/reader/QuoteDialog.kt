@@ -94,7 +94,7 @@ internal class QuoteLook(val name: StringResource, val paper: Color, val ink: Co
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QuoteDialog(text: String, book: BookEntity?, onOpenInBook: (() -> Unit)? = null, onDismiss: () -> Unit) {
+fun QuoteDialog(text: String, book: BookEntity?, onOpenInBook: (() -> Unit)? = null, note: String = "", onDismiss: () -> Unit) {
     val title = book?.title
     val picture = rememberSharePicture()
     val clothLook = rememberClothLook(book)
@@ -124,6 +124,8 @@ fun QuoteDialog(text: String, book: BookEntity?, onOpenInBook: (() -> Unit)? = n
                         // What is shared: recorded as it is drawn.
                         .sharedPicture(picture),
                 ) { QuoteCard(text, title, looks[chosen]) }
+                // The reader's own words: seen here, not in the picture that is shared.
+                if (note.isNotBlank()) HighlightNote(note, Modifier.widthIn(max = 420.dp).fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
                     looks.forEachIndexed { index, look -> Swatch(look, selected = index == chosen) { chosen = index } }
                 }

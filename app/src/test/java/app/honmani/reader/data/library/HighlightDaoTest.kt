@@ -89,6 +89,20 @@ class HighlightDaoTest {
     }
 
     @Test
+    fun aWiderHighlightKeepsTheNotesOfTheOnesItReplaces_andUndoGivesThemBack() = runTest {
+        val first = dao.put(mark("a", 0, 10))
+        dao.put(mark("a", 10, 20))
+        dao.setNote(first, "why は?")
+        val before = dao.observe("a").first()
+
+        val saved = dao.saveReplacingOverlaps(mark("a", 5, 15).copy(note = "both"))
+
+        assertEquals("why は?\nboth", dao.observe("a").first().single().note)
+        dao.undoSave(saved)
+        assertEquals(before.map { it.note }, dao.observe("a").first().map { it.note })
+    }
+
+    @Test
     fun highlightsThatOnlyTouch_areNotReplaced() = runTest {
         dao.put(mark("a", 0, 10))
 

@@ -34,7 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
+import app.honmani.reader.ui.MessageHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -232,7 +232,7 @@ internal fun LookupPanelArea(
                     .keepTaps(),
             )
         }
-        SnackbarHost(undoSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        MessageHost(undoSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }
 

@@ -101,6 +101,9 @@ data class TermRuleKey(
  */
 private const val ENABLED = "+dictionary_id IN (SELECT id FROM dictionary WHERE enabled = 1 AND status = 'READY')"
 
+/** A written form of a word read [reading]. */
+data class TermSpelling(val expression: String, val reading: String)
+
 @Dao
 interface TermDao {
     @Insert
@@ -153,6 +156,15 @@ interface TermDao {
     /** Light rows of terms matching [expressionTexts] by expression only (no kanji can match reading). */
     @Query("SELECT id, dictionary_id, expression, reading, rules FROM term WHERE expression IN (:expressionTexts)")
     suspend fun ruleKeysByExpression(expressionTexts: List<String>): List<TermRuleKey>
+
+    /** The written forms that the entries of the kana [words] also have (しかし: 然し, 併し); of the same entry, so no homophones. */
+    @Query(
+        "SELECT DISTINCT other.expression AS expression, kana.expression AS reading FROM term AS kana " +
+            "JOIN term AS other ON other.reading = kana.expression " +
+            "WHERE kana.expression IN (:words) AND kana.reading = kana.expression AND kana.sequence > 0 " +
+            "AND other.sequence = kana.sequence AND other.dictionary_id = kana.dictionary_id AND other.expression != kana.expression",
+    )
+    suspend fun otherSpellings(words: List<String>): List<TermSpelling>
 
     /** Touches the term table index to warm SQLite's page cache before the first tap. */
     @Query("SELECT id FROM term LIMIT 1")

@@ -1,5 +1,6 @@
 package app.honmani.reader.data.backup
 
+import app.honmani.reader.data.library.HIGHLIGHT_NOTE_MAX
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.data.library.BOOKMARK_NAME_MAX
@@ -477,13 +478,14 @@ class SyncMerge(
             val key = SyncKeys.highlight(mark.hash, mark.start, mark.end)
             val current = here[key]
             val text = mark.text.take(HIGHLIGHT_TEXT_MAX)
+            val note = mark.note?.take(HIGHLIGHT_NOTE_MAX)
             val after = if (current == null) {
                 if (markers.beats(SyncKeys.HIGHLIGHT, key, mark.updatedAt)) continue
                 markers.clear(SyncKeys.HIGHLIGHT, key)
-                HighlightEntity(contentHash = mark.hash, start = mark.start, end = mark.end, color = mark.color, text = text, total = mark.total, createdAt = mark.createdAt, updatedAt = mark.updatedAt)
+                HighlightEntity(contentHash = mark.hash, start = mark.start, end = mark.end, color = mark.color, text = text, total = mark.total, createdAt = mark.createdAt, updatedAt = mark.updatedAt, note = note.orEmpty())
             } else {
                 if (mark.updatedAt <= current.updatedAt) continue
-                current.copy(color = mark.color, text = text, updatedAt = mark.updatedAt)
+                current.copy(color = mark.color, text = text, note = note ?: current.note, updatedAt = mark.updatedAt)
             }
             here[key] = after.copy(id = highlightDao.putRow(after))
         }

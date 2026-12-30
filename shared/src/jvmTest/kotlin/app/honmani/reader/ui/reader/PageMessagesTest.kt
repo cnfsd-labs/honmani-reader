@@ -31,8 +31,8 @@ class PageMessagesTest {
         val highlight = HighlightEntity(id = 3, contentHash = "h", start = 10, end = 14, text = "猫", color = 2, total = 40, createdAt = 0)
         assertEquals(
             """{"type":"highlights","bookId":7,"sections":[["ttu-a",0],["ttu-b",12]],"total":40,""" +
-                """"items":[{"id":3,"start":10,"end":14,"color":2}]}""",
-            highlightsMessage(7, SectionStarts(linkedMapOf("ttu-a" to 0, "ttu-b" to 12), 40), listOf(highlight)),
+                """"items":[{"id":3,"start":10,"end":14,"color":2},{"id":4,"start":20,"end":21,"color":0,"note":true}]}""",
+            highlightsMessage(7, SectionStarts(linkedMapOf("ttu-a" to 0, "ttu-b" to 12), 40), listOf(highlight, highlight.copy(id = 4, start = 20, end = 21, color = 0, note = "n"))),
         )
     }
 

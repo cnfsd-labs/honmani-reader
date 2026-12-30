@@ -65,6 +65,8 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
             val again: Boolean = false,
             /** Reviews say the word when the answer shows; offered for a deck with recordings while nothing plays by itself. */
             val playSound: Boolean = true,
+            /** Answers count in AnkiDroid as well, and those given there here. */
+            val share: Boolean = false,
             /** The note shown as the example, among those with a word. */
             val example: Int = 0,
         ) : Step {
@@ -182,6 +184,15 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
         (step as? Step.Choose)?.let { step = it.copy(playSound = on) }
     }
 
+    /** Whether to offer [Step.Choose.share]: with an AnkiDroid on the phone, until it is on. */
+    val offersSharing: Boolean by lazy {
+        container.ankiAnswers != null && !container.ankiAnswerSettings.on.value && container.ankiSettings.enabledChoice.value != false && container.ankiApi.packageName() != null
+    }
+
+    fun setShare(on: Boolean) {
+        (step as? Step.Choose)?.let { step = it.copy(share = on) }
+    }
+
     fun nextExample() {
         (step as? Step.Choose)?.let { if (it.samples.isNotEmpty()) step = it.copy(example = (it.example + 1) % it.samples.size) }
     }
@@ -240,6 +251,10 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                     schedule.parameters?.let(container.reviewSettings::setParameters)
                     schedule.retention?.let(container.reviewSettings::setRetention)
                 }
+                if (choose.withProgress && choose.studied > 0) container.reviewSettings.retireLikeAnki()
+                if (choose.share) container.ankiAnswerSettings.setOn(true)
+                // Those given there meanwhile, also for a deck added again.
+                container.fetchAnkiAnswers()
                 if (choose.playSound && offersSound(choose)) container.reviewSettings.setAutoPlay(ReviewAutoPlay.ON_REVEAL)
                 val new = done.added
                 val added = when (new) {

@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.progress
 
+import app.honmani.reader.ui.reader.HighlightNote
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +79,7 @@ internal fun HighlightsDialog(all: List<Clipping>, onOpen: (Clipping) -> Unit, o
     val counts = remember(all) { all.groupingBy { it.highlight.color.coerceIn(HIGHLIGHT_SWATCHES.indices) }.eachCount().toSortedMap() }
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     openId?.let { id -> all.find { it.highlight.id == id } }?.let { clipping ->
-        QuoteDialog(clipping.highlight.text, clipping.book, onOpenInBook = { onOpen(clipping) }, onDismiss = { openId = null })
+        QuoteDialog(clipping.highlight.text, clipping.book, onOpenInBook = { onOpen(clipping) }, note = clipping.highlight.note, onDismiss = { openId = null })
     }
     val shown = remember(all, color) { all.filter { color == null || it.highlight.color == color } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -111,12 +112,13 @@ internal fun HighlightsDialog(all: List<Clipping>, onOpen: (Clipping) -> Unit, o
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(shown, key = { it.highlight.id }) { clipping ->
-                        Box(
+                        Column(
                             Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable(role = Role.Button) { openId = clipping.highlight.id },
                         ) {
                             QuoteCard(clipping.excerpt, clipping.book.title, rememberClothLook(clipping.book), ratio = clipping.ratio, signed = false, small = true, ribbon = if (counts.size > 1) HIGHLIGHT_SWATCHES[clipping.highlight.color.coerceIn(HIGHLIGHT_SWATCHES.indices)] else null)
+                            if (clipping.highlight.note.isNotBlank()) HighlightNote(clipping.highlight.note, Modifier.padding(8.dp), maxLines = 3)
                         }
                     }
                 }

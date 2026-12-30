@@ -1,5 +1,11 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.sharedui.resources.review_edit_note
+import app.honmani.reader.sharedui.resources.highlight_share_picture
+import app.honmani.reader.sharedui.resources.highlight_note_add
+import app.honmani.reader.sharedui.resources.action_more_options
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +38,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
+import app.honmani.reader.ui.MessageHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -68,8 +74,6 @@ import app.honmani.reader.sharedui.resources.bookmark_go_there
 import app.honmani.reader.sharedui.resources.bookmark_name_label
 import app.honmani.reader.sharedui.resources.bookmark_rename
 import app.honmani.reader.sharedui.resources.bookmark_rename_title
-import app.honmani.reader.sharedui.resources.highlight_as_picture
-import app.honmani.reader.sharedui.resources.highlight_as_text
 import app.honmani.reader.sharedui.resources.highlight_copy
 import app.honmani.reader.sharedui.resources.highlight_copy_all
 import app.honmani.reader.sharedui.resources.highlight_delete
@@ -150,7 +154,7 @@ fun BookmarkList(
                 }
             }
         }
-        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+        MessageHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
     renaming?.let { bookmark ->
         BookmarkNameDialog(
@@ -190,8 +194,8 @@ fun BookmarkNameDialog(title: String, initial: String, onSave: (String) -> Unit,
 }
 
 /**
- * The reader's highlights in a book, in reading order: a tap jumps there, the bin removes one with
- * an Undo. Each row shows the passage (two lines at most), its colour and where it is. [onShare]
+ * The reader's highlights in a book, in reading order: a tap jumps there, the pencil writes a note, the
+ * menu shares it or removes it with an Undo. Each row shows the passage (two lines at most), its note, its colour and where it is. [onShare]
  * sends one highlight, or all of them, elsewhere: to the share sheet, or with [copies] to the clipboard.
  */
 @Composable
@@ -200,6 +204,7 @@ fun HighlightList(
     onOpen: (HighlightEntity) -> Unit,
     onDelete: (HighlightEntity) -> Unit,
     onUndoDelete: (HighlightEntity) -> Unit,
+    onNote: (HighlightEntity, String) -> Unit,
     onShare: (List<HighlightEntity>) -> Unit,
     /** Shown when there are none: how to make one. */
     emptyText: String,
@@ -212,6 +217,7 @@ fun HighlightList(
 ) {
     // By id, so the picture stays open over a rotation.
     var picturedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var notingId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Item 0 is "Share all", which stays in view when the reader has passed no highlight yet.
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = BookPlace.lastPassed(highlights.map { it.start }, here)?.plus(1) ?: 0,
@@ -265,44 +271,53 @@ fun HighlightList(
                             )
                         },
                         headlineContent = { Text(highlight.text, style = LocalTextStyle.current.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(stringResource(Res.string.book_search_position, highlight.percent)) },
+                        supportingContent = {
+                            Column {
+                                if (highlight.note.isNotBlank()) HighlightNote(highlight.note, Modifier.padding(vertical = 4.dp), maxLines = 6)
+                                Text(stringResource(Res.string.book_search_position, highlight.percent))
+                            }
+                        },
                         trailingContent = {
                             Row {
+                                IconButton(onClick = { notingId = highlight.id }) {
+                                    Icon(
+                                        Icons.Filled.Edit,
+                                        contentDescription = stringResource(if (highlight.note.isBlank()) Res.string.highlight_note_add else Res.string.review_edit_note),
+                                    )
+                                }
                                 var choosing by remember { mutableStateOf(false) }
                                 Box {
                                     IconButton(onClick = { choosing = true }) {
-                                        Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.highlight_share))
+                                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options))
                                     }
                                     DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(if (copies) Res.string.highlight_copy else Res.string.highlight_as_text)) },
+                                            text = { Text(stringResource(if (copies) Res.string.highlight_copy else Res.string.highlight_share)) },
                                             onClick = {
                                                 choosing = false
                                                 share(listOf(highlight))
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(Res.string.highlight_as_picture)) },
+                                            text = { Text(stringResource(Res.string.highlight_share_picture)) },
                                             onClick = {
                                                 choosing = false
                                                 picturedId = highlight.id
                                             },
                                         )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(Res.string.highlight_delete)) },
+                                            onClick = {
+                                                choosing = false
+                                                onDelete(highlight)
+                                                scope.launch {
+                                                    snackbar.currentSnackbarData?.dismiss()
+                                                    val result = snackbar.showSnackbar(removed, undo, duration = SnackbarDuration.Long)
+                                                    if (result == SnackbarResult.ActionPerformed) onUndoDelete(highlight)
+                                                }
+                                            },
+                                        )
                                     }
-                                }
-                                IconButton(onClick = {
-                                    onDelete(highlight)
-                                    scope.launch {
-                                        snackbar.currentSnackbarData?.dismiss()
-                                        val result = snackbar.showSnackbar(removed, undo, duration = SnackbarDuration.Long)
-                                        if (result == SnackbarResult.ActionPerformed) onUndoDelete(highlight)
-                                    }
-                                }) {
-                                    Icon(
-                                        Icons.Filled.Delete,
-                                        contentDescription = stringResource(Res.string.highlight_delete),
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
                                 }
                             }
                         },
@@ -312,7 +327,18 @@ fun HighlightList(
                 }
             }
         }
-        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+        MessageHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
     picturedId?.let { id -> highlights.find { it.id == id } }?.let { QuoteDialog(it.text, book, onDismiss = { picturedId = null }) }
+    notingId?.let { id -> highlights.find { it.id == id } }?.let { highlight ->
+        HighlightNoteDialog(
+            passage = highlight.text,
+            initial = highlight.note,
+            onSave = {
+                onNote(highlight, it)
+                notingId = null
+            },
+            onDismiss = { notingId = null },
+        )
+    }
 }

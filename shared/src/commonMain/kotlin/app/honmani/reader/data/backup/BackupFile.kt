@@ -164,9 +164,15 @@ data class BackupFinishedBook(val hash: String, val title: String, val finishedA
 @Serializable
 data class BackupBookmark(val hash: String, val name: String, val characters: Long, val total: Long, val createdAt: Long = 0, val updatedAt: Long = 0)
 
-/** A highlighted passage in a book, by content hash; the range is in ttu's character counting. */
+/**
+ * A highlighted passage in a book, by content hash; the range is in ttu's character counting.
+ * [note] is null in a file from before there were notes, which says nothing about them.
+ */
 @Serializable
-data class BackupHighlight(val hash: String, val start: Long, val end: Long, val color: Int, val text: String, val total: Long, val createdAt: Long = 0, val updatedAt: Long = 0)
+data class BackupHighlight(
+    val hash: String, val start: Long, val end: Long, val color: Int, val text: String, val total: Long, val createdAt: Long = 0, val updatedAt: Long = 0,
+    val note: String? = null,
+)
 
 /** A Read aloud replacement in a book, by content hash. */
 @Serializable

@@ -102,6 +102,15 @@ test('a mark takes along the opening quote before it, which ttu does not count e
   expect(await drawn(page, 1)).toEqual(['母は']);
 });
 
+test('a passage with a note is marked at its last character, until the note goes', async ({ page }) => {
+  await openBook(page, TWO_SECTIONS);
+  const noted = () => page.evaluate(() => [...CSS.highlights.get('honmani-hl-note')].map((range) => range.toString()));
+  await send(page, A_B, [{ id: 1, start: 0, end: 7, color: 0, note: true }, { id: 2, start: 14, end: 16, color: 1 }]);
+  expect(await noted()).toEqual(['る。']);
+  await send(page, A_B, [{ id: 1, start: 0, end: 7, color: 0 }]);
+  expect(await noted()).toEqual([]);
+});
+
 test('an answer for another book is ignored', async ({ page }) => {
   await openBook(page, TWO_SECTIONS);
   await send(page, A_B, [{ id: 1, start: 0, end: 3, color: 0 }], 2);

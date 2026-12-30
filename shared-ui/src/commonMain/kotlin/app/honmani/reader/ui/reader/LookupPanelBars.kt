@@ -1,5 +1,9 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.sharedui.resources.review_edit_note
+import app.honmani.reader.sharedui.resources.highlight_note_add
+import app.honmani.reader.sharedui.reader.CoverPage
+import androidx.compose.material.icons.filled.Edit
 import app.honmani.reader.sharedui.resources.lookup_choose_meaning
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +15,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -109,6 +115,8 @@ data class HighlightControls(
     val onExtentChosen: (HighlightExtent) -> Unit = {},
     /** The tapped highlight, to share as a picture; null for a new one. */
     val existing: HighlightEntity? = null,
+    /** Saves the note of the tapped highlight, or a new highlight over the extent with the note. */
+    val onNote: (String, HighlightExtent) -> Unit,
 )
 
 /** Whether the colours stand under the first word: who taps a word inside a highlight mostly wants its meaning. */
@@ -158,6 +166,20 @@ internal fun HighlightBar(controls: HighlightControls, inset: Dp = 20.dp) {
             modifier = Modifier.padding(horizontal = inset),
         )
     }
+    var noting by rememberSaveable(controls.existing?.id) { mutableStateOf(false) }
+    val note = controls.existing?.note.orEmpty()
+    if (noting) {
+        CoverPage()
+        HighlightNoteDialog(
+            passage = controls.existing?.text ?: controls.extents[extent].orEmpty(),
+            initial = note,
+            onSave = {
+                noting = false
+                controls.onNote(it, extent)
+            },
+            onDismiss = { noting = false },
+        )
+    }
     FlowRow(
         modifier = Modifier.padding(start = inset, end = 12.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
@@ -205,6 +227,15 @@ internal fun HighlightBar(controls: HighlightControls, inset: Dp = 20.dp) {
                 }
             }
         }
+        if (controls.existing == null) {
+            IconButton(onClick = { noting = true }) {
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = stringResource(Res.string.highlight_note_add),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         controls.existing?.let { highlight ->
             var picturing by rememberSaveable(highlight.id) { mutableStateOf(false) }
             IconButton(onClick = { picturing = true }) {
@@ -215,6 +246,7 @@ internal fun HighlightBar(controls: HighlightControls, inset: Dp = 20.dp) {
                 )
             }
             if (picturing) {
+                CoverPage()
                 val container = LocalHonmaniContainer.current
                 val book by produceState<BookEntity?>(null, highlight.contentHash) { value = container.bookDao.findByHash(highlight.contentHash) }
                 QuoteDialog(highlight.text, book, onDismiss = { picturing = false })
@@ -227,6 +259,30 @@ internal fun HighlightBar(controls: HighlightControls, inset: Dp = 20.dp) {
                     contentDescription = stringResource(Res.string.highlight_remove),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+    // Its note, or the way to one: a line of its own, as the colours, share and bin fill theirs.
+    if (controls.existing != null) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.review_edit_note)) { noting = true }
+                .heightIn(min = 48.dp)
+                .padding(start = inset, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            Icon(
+                Icons.Filled.Edit,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 14.dp).size(20.dp),
+            )
+            if (note.isBlank()) {
+                Text(stringResource(Res.string.highlight_note_add), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                HighlightNote(note, Modifier.weight(1f))
             }
         }
     }

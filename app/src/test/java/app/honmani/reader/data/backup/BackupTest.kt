@@ -489,7 +489,7 @@ class BackupTest {
     fun highlightsComeBackOnceEvenForBooksNotInTheLibrary_andALocalOneOnTheSamePassageStays() = runTest {
         val old = Phone("old")
         val marks = old.database.highlightDao()
-        marks.put(HighlightEntity(contentHash = "h1", start = 100, end = 130, color = 1, text = "one", total = 1_000, createdAt = 4))
+        marks.put(HighlightEntity(contentHash = "h1", start = 100, end = 130, color = 1, text = "one", total = 1_000, createdAt = 4, note = "a note"))
         marks.put(HighlightEntity(contentHash = "h1", start = 500, end = 520, color = 2, text = "same", total = 1_000, createdAt = 5))
         marks.put(HighlightEntity(contentHash = "h2", start = 7, end = 9, color = 3, text = "other", total = 90, createdAt = 6))
         val backup = throughFile(old.backup.export(readerSettings = null))
@@ -506,6 +506,7 @@ class BackupTest {
         val restored = new.database.highlightDao().observe("h1").first()
         assertEquals(listOf(100L to 130L, 500L to 520L), restored.map { it.start to it.end })
         assertEquals(listOf(1, 0), restored.map { it.color })
+        assertEquals(listOf("a note", ""), restored.map { it.note })
     }
 
     @Test

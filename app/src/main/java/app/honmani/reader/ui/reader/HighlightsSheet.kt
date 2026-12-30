@@ -19,6 +19,7 @@ fun HighlightsSheet(
     onOpen: (HighlightEntity) -> Unit,
     onDelete: (HighlightEntity) -> Unit,
     onUndoDelete: (HighlightEntity) -> Unit,
+    onNote: (HighlightEntity, String) -> Unit,
     onShare: (List<HighlightEntity>) -> Unit,
     onDismiss: () -> Unit,
     /** Back (not a tap outside): returns to the reader menu; null closes like a tap outside. */
@@ -30,7 +31,7 @@ fun HighlightsSheet(
     PullDownSheet(onDismiss = onDismiss, properties = menuReturnSheetProperties(onBack)) {
         MenuReturnBack(onBack)
         HighlightList(
-            highlights, onOpen, onDelete, onUndoDelete, onShare,
+            highlights, onOpen, onDelete, onUndoDelete, onNote, onShare,
             emptyText = stringResource(Res.string.highlight_list_empty),
             modifier = Modifier.navigationBarsPadding(),
             here = here,

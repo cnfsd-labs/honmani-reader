@@ -107,6 +107,8 @@ class ReviewViewModelTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, HonmaniDatabase::class.java).allowMainThreadQueries().build()
         settings = ReviewSettings(AndroidKeyValueStore(context.getSharedPreferences("review-test", Context.MODE_PRIVATE)))
+        // Every card once: ReviewSessionTest has the second round of new words.
+        settings.setNewTwice(false)
     }
 
     // A write still running would fail on the closed database and surface in a later test class

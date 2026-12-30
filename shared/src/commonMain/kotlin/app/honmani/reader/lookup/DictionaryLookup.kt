@@ -809,15 +809,43 @@ class DictionaryLookup(
     /** The word's pitch accents (see [WordMeta.pitches]); empty without a pitch dictionary that has it. */
     suspend fun pitches(expression: String, reading: String): List<Int> {
         val dictionaries = dictionaryDao.enabledReady().associateBy { it.id }
-        return metaOfWords(listOf(expression to reading), dictionaries).values.firstOrNull()?.pitches.orEmpty()
+        val words = listOf(expression to reading)
+        return withPitchOfKanji(words, metaOfWords(words, dictionaries), dictionaries).values.firstOrNull()?.pitches.orEmpty()
     }
 
     /** Frequency and pitch of each word among [entries], from the enabled meta dictionaries. */
     private suspend fun meta(
         entries: List<LookupEntry>,
         dictionaries: Map<Long, DictionaryEntity>,
-    ): Map<String, WordMeta> =
-        metaOfWords(entries.map { it.term.expression to it.term.reading }.distinct(), dictionaries)
+    ): Map<String, WordMeta> {
+        val words = entries.map { it.term.expression to it.term.reading }.distinct()
+        return withPitchOfKanji(words, metaOfWords(words, dictionaries), dictionaries)
+    }
+
+    /**
+     * [meta] with the pitch of the [words] written in kana that a pitch dictionary lists only in kanji (しかし as 然し),
+     * where all their written forms agree on it.
+     */
+    private suspend fun withPitchOfKanji(
+        words: List<Pair<String, String>>,
+        meta: Map<String, WordMeta>,
+        dictionaries: Map<Long, DictionaryEntity>,
+    ): Map<String, WordMeta> {
+        val pitched = dictionaries.values.any { it.metaCount > 0 }
+        val missing = words.filter { (expression, reading) -> pitched && expression == reading && meta[metaKey(expression, reading)]?.pitches.isNullOrEmpty() }
+            .map { it.first }.distinct().take(MAX_LOOKUP_TEXTS)
+        if (missing.isEmpty()) return meta
+        val spellings = termDao.otherSpellings(missing).groupBy({ it.reading }, { it.expression })
+        if (spellings.isEmpty()) return meta
+        val written = metaOfWords(spellings.flatMap { (kana, forms) -> forms.map { it to kana } }, dictionaries)
+        val found = HashMap(meta)
+        for ((kana, forms) in spellings) {
+            val pitches = forms.mapNotNull { form -> written[metaKey(form, kana)]?.pitches?.ifEmpty { null } }.distinct().singleOrNull() ?: continue
+            val key = metaKey(kana, kana)
+            found[key] = (found[key] ?: WordMeta.NONE).copy(pitches = pitches)
+        }
+        return found
+    }
 
     private suspend fun metaOfWords(
         words: List<Pair<String, String>>,

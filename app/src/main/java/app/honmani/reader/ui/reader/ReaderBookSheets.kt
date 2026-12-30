@@ -106,6 +106,7 @@ internal fun ReaderBookSheets(
             },
             onDelete = { highlight -> scope.launch { container.highlightDao.delete(highlight.id) } },
             onUndoDelete = { highlight -> scope.launch { container.highlightDao.put(highlight) } },
+            onNote = { highlight, note -> scope.launch { container.highlightDao.setNote(highlight.id, note) } },
             onShare = { highlights ->
                 val text = HighlightShareText.all(highlights, current.book?.title)
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
@@ -208,40 +209,44 @@ internal fun rememberHighlightControls(
                         if (result == SnackbarResult.ActionPerformed) container.highlightDao.put(existing)
                     }
                 },
+                onNote = { note, _ -> scope.launch { container.highlightDao.setNote(existing.id, note) } },
             )
         }
         val extents = tap.selected
         val hash = current.hash
         val total = current.sectionsTotal
         if (!tap.bySelection || extents == null || hash == null || total == null || !selectionLookup) return null
+        fun save(color: Int?, extent: HighlightExtent, note: String) {
+            val passage = extents[extent]
+            dismiss()
+            scope.launch {
+                val same = current.highlights.firstOrNull { it.start == passage.start && it.end == passage.end }
+                jumpSnackbar.currentSnackbarData?.dismiss()
+                if (same != null) {
+                    if (color != null) container.highlightDao.setColor(same.id, color)
+                    if (note.isNotBlank()) container.highlightDao.setNote(same.id, note)
+                    container.uiSounds.play(UiSound.MARK)
+                    jumpSnackbar.showSnackbar(savedMessage)
+                } else {
+                    val saved = container.highlightDao.saveReplacingOverlaps(
+                        HighlightEntity(
+                            contentHash = hash, start = passage.start, end = passage.end, color = color ?: 0,
+                            text = passage.text, total = total.toLong(), createdAt = System.currentTimeMillis(), note = note,
+                        ),
+                    )
+                    container.uiSounds.play(UiSound.MARK)
+                    val result = jumpSnackbar.showSnackbar(savedMessage, undoLabel, duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) container.highlightDao.undoSave(saved)
+                }
+            }
+        }
         return HighlightControls(
             current = null,
             extents = extents.available.mapValues { it.value.text },
             rememberedExtent = container.highlightSettings.extent.value,
             onExtentChosen = { container.highlightSettings.setExtent(it.name) },
-            onPick = { color, extent ->
-                val passage = extents[extent]
-                dismiss()
-                scope.launch {
-                    val same = current.highlights.firstOrNull { it.start == passage.start && it.end == passage.end }
-                    jumpSnackbar.currentSnackbarData?.dismiss()
-                    if (same != null) {
-                        container.highlightDao.setColor(same.id, color)
-                        container.uiSounds.play(UiSound.MARK)
-                        jumpSnackbar.showSnackbar(savedMessage)
-                    } else {
-                        val saved = container.highlightDao.saveReplacingOverlaps(
-                            HighlightEntity(
-                                contentHash = hash, start = passage.start, end = passage.end, color = color,
-                                text = passage.text, total = total.toLong(), createdAt = System.currentTimeMillis(),
-                            ),
-                        )
-                        container.uiSounds.play(UiSound.MARK)
-                        val result = jumpSnackbar.showSnackbar(savedMessage, undoLabel, duration = SnackbarDuration.Long)
-                        if (result == SnackbarResult.ActionPerformed) container.highlightDao.undoSave(saved)
-                    }
-                }
-            },
+            onPick = { color, extent -> save(color, extent, note = "") },
+            onNote = { note, extent -> save(null, extent, note) },
             onRemove = null,
         )
     }

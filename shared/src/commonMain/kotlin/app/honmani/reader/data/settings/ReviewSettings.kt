@@ -167,6 +167,11 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         preferences.edit { putString(KEY_NEW_ORDER, value.name) }
     }
 
+    /** Who brings the progress of an Anki deck expects every word to keep coming back, as there; unless they chose here themselves. */
+    fun retireLikeAnki() {
+        if (!preferences.contains(KEY_RETIRES)) setRetires(false)
+    }
+
     fun setRetires(value: Boolean) {
         _retires.value = value
         schedule = scheduleOfSettings()

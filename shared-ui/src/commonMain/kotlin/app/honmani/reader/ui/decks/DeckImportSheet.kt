@@ -1,5 +1,8 @@
 package app.honmani.reader.ui.decks
 
+import app.honmani.reader.sharedui.resources.deck_share_note
+import app.honmani.reader.sharedui.resources.anki_answers
+import app.honmani.reader.ui.anki.rememberAnkiAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import app.honmani.reader.data.review.ReviewScope
@@ -327,6 +330,12 @@ private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: Dec
         )
     }
     if (model.offersSound(step)) SwitchRow(stringResource(Res.string.deck_play_sound), stringResource(Res.string.deck_play_sound_note), step.playSound, model::setPlaySound)
+    if (model.offersSharing) {
+        val anki = rememberAnkiAccess()
+        SwitchRow(stringResource(Res.string.anki_answers), stringResource(Res.string.deck_share_note), step.share) { on ->
+            if (on) anki.whenReady { model.setShare(true) } else model.setShare(false)
+        }
+    }
     if (step.again) Text(stringResource(Res.string.deck_again), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

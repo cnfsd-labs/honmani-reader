@@ -238,6 +238,16 @@ internal class BubbleRereadWay(val label: String, val onClick: () -> Unit)
 /** Set to true while a dialog lies over an open book on the desktop, whose page is a window above everything drawn; null elsewhere. */
 internal val LocalPageCovered = compositionLocalOf<MutableState<Boolean>?> { null }
 
+/** Hides the desktop's open book while this is shown, for a dialog from the panel beside it. */
+@Composable
+internal fun CoverPage() {
+    val covered = LocalPageCovered.current
+    DisposableEffect(covered) {
+        covered?.value = true
+        onDispose { covered?.value = false }
+    }
+}
+
 internal val LocalBubbleReread = compositionLocalOf<BubbleReread?> { null }
 
 /** Opens the dictionaries, for a lookup that finds none installed. */
@@ -893,11 +903,7 @@ fun SharedLookupPanel(
     }
 
     choosing?.let { group ->
-        val covered = LocalPageCovered.current
-        DisposableEffect(covered) {
-            covered?.value = true
-            onDispose { covered?.value = false }
-        }
+        CoverPage()
         PanelMeaningDialog(
             expression = group.expression,
             reading = group.reading,

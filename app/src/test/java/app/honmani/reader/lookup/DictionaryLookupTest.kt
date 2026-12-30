@@ -113,6 +113,24 @@ class DictionaryLookupTest {
     }
 
     @Test
+    fun aWordInKanaTakesThePitchItsEntryHasInKanji_unlessItsFormsDisagree() = runTest {
+        fun term(expression: String, reading: String, sequence: Int) =
+            "[\"$expression\",\"$reading\",\"\",\"\",1,[\"x\"],$sequence,\"\"]"
+        val bank = listOf(
+            term("しかし", "しかし", 7), term("然し", "しかし", 7), term("併し", "しかし", 7),
+            term("はし", "はし", 8), term("箸", "はし", 8), term("端", "はし", 8), term("橋", "はし", 9),
+        ).joinToString(",", "[", "]")
+        DictionaryImporter(database).import(writeZip(temp.root, mapOf("index.json" to index("JMdict"), "term_bank_1.json" to bank), "seq.zip"))
+        val pitch = temp.newFile("accents.txt").apply { writeText("然し\tしかし\t2\n箸\tはし\t1\n端\tはし\t0\n") }
+        DictionaryImporter(database).import(pitch, DictionaryFileFormat.KANJIUM_ACCENTS)
+
+        assertEquals(listOf(2), lookup.pitches("しかし", "しかし"))
+        assertEquals(listOf(2), LookupGroups.from(lookup.lookup("しかし")).first().pitches)
+        assertEquals(emptyList<Int>(), lookup.pitches("はし", "はし"))
+        assertEquals("another word that sounds the same", emptyList<Int>(), lookup.pitches("橋", "はし"))
+    }
+
+    @Test
     fun aFrequencyDictionaryAloneFindsNothing() = runTest {
         val files = mapOf("index.json" to index("Jiten"), "term_meta_bank_1.json" to """[["猫","freq",5]]""")
         DictionaryImporter(database).import(writeZip(temp.root, files, "jiten.zip"))

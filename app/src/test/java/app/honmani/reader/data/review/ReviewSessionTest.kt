@@ -335,6 +335,19 @@ class ReviewSessionTest {
     }
 
     @Test
+    fun theLastTwoNewWordsAreAskedTwiceAsWell() = runTest {
+        repeat(2) { word("字$it") }
+        val session = ReviewSession(reviews, words, newPerDay = 10, newTwice = true).also { it.start() }
+        var answers = 0
+        while (session.current != null) {
+            session.answer(Grade.GOOD)
+            answers++
+        }
+        assertEquals(4, answers)
+        assertEquals(2, session.wordsAnswered)
+    }
+
+    @Test
     fun aNewWordAloneIsAskedOnce_andAForgottenOneIsGradedAtOnce() = runTest {
         repeat(3) { word("字$it") }
         val session = ReviewSession(reviews, words, newPerDay = 10, newTwice = true).also { it.start() }
@@ -347,7 +360,7 @@ class ReviewSessionTest {
             answers++
         }
         assertEquals(2, reviews.card(forgotten)!!.reps)
-        assertTrue("$answers", answers in 3..5)
+        assertEquals(5, answers)
     }
 
     @Test

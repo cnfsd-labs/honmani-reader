@@ -148,6 +148,7 @@ internal fun BookPlacesScreen(
                         onOpen = { open(it.start) },
                         onDelete = { scope.launch { container.highlightDao.delete(it.id) } },
                         onUndoDelete = { scope.launch { container.highlightDao.put(it) } },
+                        onNote = { highlight, note -> scope.launch { container.highlightDao.setNote(highlight.id, note) } },
                         onShare = { actions.copyToClipboard(HighlightShareText.all(it, book.title)) },
                         copies = true,
                         book = book,

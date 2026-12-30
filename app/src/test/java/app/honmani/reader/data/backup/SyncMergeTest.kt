@@ -864,6 +864,7 @@ class SyncMergeTest {
         clock = 2_000
         a.db.bookmarkDao().rename(mark, "new")
         a.db.highlightDao().setColor(line, 2)
+        a.db.highlightDao().setNote(line, "mine")
         val saidThere = b.db.pronunciationDao().forBook(hash).single()
         b.db.pronunciationDao().put(saidThere.copy(reading = "めい"))
         settle(a, b)
@@ -871,6 +872,7 @@ class SyncMergeTest {
         for (p in listOf(a, b)) {
             assertEquals("new", p.db.bookmarkDao().forBook(hash).single().name)
             assertEquals(2, p.db.highlightDao().forBook(hash).single().color)
+            assertEquals("mine", p.db.highlightDao().forBook(hash).single().note)
             assertEquals("めい", p.db.pronunciationDao().forBook(hash).single().reading)
         }
 
@@ -1233,6 +1235,22 @@ class SyncMergeTest {
 
         assertEquals(listOf("newer"), b.db.bookmarkDao().forBook(hash).map { it.name })
         assertEquals(listOf(2), b.db.highlightDao().forBook(hash).map { it.color })
+    }
+
+    @Test
+    fun aFileFromBeforeThereWereNotes_leavesTheNoteAlone() = runBlocking<Unit> {
+        val a = phone("a")
+        val b = phone("b")
+        val line = b.db.highlightDao().put(HighlightEntity(contentHash = hash, start = 5, end = 9, color = 3, text = "t", total = 100, createdAt = 1))
+        b.db.highlightDao().setNote(line, "kept")
+        a.addWord()
+        a.sync()
+        val file = BackupCodec.read(ByteArrayInputStream(folder.files.getValue(a.address)))
+
+        b.merge(file.copy(highlights = listOf(BackupHighlight(hash, 5, 9, 1, "t", 100, 1, updatedAt = 900_000))))
+
+        val after = b.db.highlightDao().forBook(hash).single()
+        assertEquals(1 to "kept", after.color to after.note)
     }
 
     @Test

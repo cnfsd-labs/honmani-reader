@@ -81,9 +81,9 @@ class ReviewSession(
             return queue.count { it.word.id in asked || it.card.state == ReviewState.NEW && it.word.id in passedOnce }
         }
 
-    /** A pass of the current card brings it back in this session instead of on another day. */
+    /** A pass of the current card brings it back in this session instead of on another day; not for the last card, which would come back at once. */
     val asksAgain: Boolean
-        get() = newTwice && current.let { it != null && it.card.state == ReviewState.NEW && it.word.id !in passedOnce } && queue.size > MIN_BETWEEN
+        get() = newTwice && current.let { it != null && it.card.state == ReviewState.NEW && it.word.id !in passedOnce } && queue.size > 1
 
     /** The current card is a new word's second time. */
     val secondTime: Boolean get() = current.let { it != null && it.card.state == ReviewState.NEW && it.word.id in passedOnce }
@@ -331,9 +331,6 @@ class ReviewSession(
     companion object {
         /** So many cards later a forgotten one is asked again: no longer on the tongue, not yet gone. */
         const val RETRY_AFTER = 6
-
-        /** With fewer cards than this in between, a new word would come back at once: then once is enough. */
-        const val MIN_BETWEEN = 2
 
         private var lastId = 0L
     }

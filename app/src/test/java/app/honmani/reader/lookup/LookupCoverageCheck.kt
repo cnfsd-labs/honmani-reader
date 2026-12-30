@@ -1,5 +1,6 @@
 package app.honmani.reader.lookup
 
+import app.honmani.reader.data.dictionary.TermSpelling
 import app.honmani.reader.data.dictionary.DictionaryDao
 import app.honmani.reader.data.dictionary.DictionaryEntity
 import app.honmani.reader.data.dictionary.Glossary
@@ -175,6 +176,8 @@ class LookupCoverageCheck {
         }
 
         override suspend fun namesWordClasses(dictionaryId: Long) = all.any { it.dictionaryId == dictionaryId && it.rules.isNotEmpty() }
+
+        override suspend fun otherSpellings(words: List<String>) = emptyList<TermSpelling>()
 
         override suspend fun findByExpressionOrReading(texts: List<String>): List<TermEntity> =
             texts.flatMap { byText[it].orEmpty() }

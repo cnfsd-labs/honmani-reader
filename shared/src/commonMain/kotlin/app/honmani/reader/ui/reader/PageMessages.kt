@@ -71,6 +71,7 @@ fun highlightsMessage(bookId: Long, sections: SectionStarts, highlights: List<Hi
                     put("start", highlight.start)
                     put("end", highlight.end)
                     put("color", highlight.color)
+                    if (highlight.note.isNotBlank()) put("note", true)
                 }
             }
         }
