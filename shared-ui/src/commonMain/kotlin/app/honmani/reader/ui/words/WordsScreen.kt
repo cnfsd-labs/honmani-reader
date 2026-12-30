@@ -217,6 +217,7 @@ fun WordsScreen(
     /** New words the day's limit keeps for the next days, and allowing some of them today. */
     reviewHeld: Int = 0,
     reviewAgain: Int = 0,
+    reviewForgotten: Int = 0,
     onLearnMore: () -> Unit = {},
     /** Ids of the words due today, marked with a dot in the list. */
     dueIds: Set<Long> = emptySet(),
@@ -497,6 +498,7 @@ fun WordsScreen(
                     newWords = reviewNew,
                     heldWords = reviewHeld,
                     againWords = reviewAgain,
+                    forgotten = reviewForgotten,
                     onLearnMore = onLearnMore,
                     starredLearning = uiState.learning.orEmpty().count { it.starred },
                     onStart = onStartReview,

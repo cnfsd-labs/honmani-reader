@@ -195,6 +195,7 @@ internal fun HomeTabs(
                         reviewNew = reviewNew.available,
                         reviewHeld = reviewNew.held,
                         reviewAgain = reviewNew.again,
+                        reviewForgotten = remember(container) { container.reviewRepository.observeForgottenToday() }.collectAsStateWithLifecycle(0).value,
                         onLearnMore = { container.learnMoreToday { overlays.reviewShown = true } },
                         dueIds = dueToday.mapTo(HashSet()) { it.id },
                         onStartReview = { overlays.reviewShown = true },

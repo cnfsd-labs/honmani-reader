@@ -533,6 +533,16 @@ class ReviewRepositoryTest {
     }
 
     @Test
+    fun aCardForgottenTodayIsCountedApart() = runTest {
+        for ((expression, grade) in listOf("猫" to Grade.AGAIN, "犬" to Grade.GOOD)) {
+            val id = word(expression)
+            repository.introduce(id)
+            repository.record(id, grade)
+        }
+        assertEquals(1, repository.observeForgottenToday().first())
+    }
+
+    @Test
     fun aWordCountsAsNewOnlyOnTheDayOfItsFirstReview() = runTest {
         val dao = database.reviewDao()
         suspend fun reviewed(expression: String, vararg at: Long) {

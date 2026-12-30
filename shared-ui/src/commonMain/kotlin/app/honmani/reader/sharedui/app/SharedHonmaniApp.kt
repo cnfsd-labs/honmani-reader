@@ -1005,6 +1005,7 @@ private fun WordsTab(
         reviewNew = newWords.available,
         reviewHeld = newWords.held,
         reviewAgain = newWords.again,
+        reviewForgotten = remember(container) { container.reviewRepository.observeForgottenToday() }.collectAsState(0).value,
         onLearnMore = { container.learnMoreToday(onStartReview) },
         dueIds = remember(dueToday) { dueToday.mapTo(HashSet()) { it.id } },
         onStartReview = onStartReview,

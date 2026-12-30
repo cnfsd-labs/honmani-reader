@@ -44,7 +44,10 @@ fun orderNew(candidates: List<NewCandidate>, score: (String) -> Double): List<Ne
 fun <T> takeTurns(lists: List<List<T>>): List<T> =
     (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
 
-/** New words for today: [available] within the day's limit, and [held] ones that wait for the next days. */
+/**
+ * New words for today: [available] within the day's limit ([again] of them passed once and asked a second time),
+ * and [held] ones that wait for the next days.
+ */
 data class NewWords(val available: Int, val held: Int, val again: Int = 0)
 
 /** How far the reader is with a deck of [total] words: [known], in review ([learning]) and still [waiting]. */
@@ -297,6 +300,13 @@ class ReviewRepository(
         }
         decks?.markStarted(deck.id, listOf(card.key))
     }
+
+    /** Of the cards due today, those already asked and forgotten today. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeForgottenToday(): Flow<Int> = dayStarts().flatMapLatest { dayStart ->
+        val time = now()
+        dao.observeForgottenSince(ReviewRules.dueCutoff(time, zone(), startHour()), time, dayStart, schedule().retireAfter)
+    }.distinctUntilChanged()
 
     /** Cards introduced but never reviewed, oldest first. */
     suspend fun newCards(limit: Int): List<CardWithWord> = dao.newCards(now(), limit)

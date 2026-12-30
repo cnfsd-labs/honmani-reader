@@ -213,6 +213,8 @@ fun ReviewPage(
     heldWords: Int = 0,
     /** Of the new words, those passed once today that come a second time. */
     againWords: Int = 0,
+    /** Of the [due] ones, those already asked and forgotten today. */
+    forgotten: Int = 0,
     onLearnMore: () -> Unit = {},
     /** Asks once which of the words looked up become cards; [onLookupsAnswered] gets true for only the starred ones. */
     askLookups: Boolean = false,
@@ -222,6 +224,7 @@ fun ReviewPage(
     // Reviews only starts no new word.
     val newShown = if (choice.scope == ReviewScope.DueOnly) 0 else newWords
     val againShown = minOf(againWords, newShown)
+    val forgottenShown = minOf(forgotten, due)
     var choosing by rememberSaveable { mutableStateOf(false) }
     /** The deck whose dialog is open. */
     var about by rememberSaveable { mutableStateOf<String?>(null) }
@@ -280,9 +283,9 @@ fun ReviewPage(
                     // What the number is made of: the session counts both.
                     Text(
                         listOfNotNull(
-                            pluralStringResource(Res.plurals.review_page_reviews, due, due).takeIf { due > 0 },
+                            (due - forgottenShown).takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.review_page_reviews, it, it) },
                             (newShown - againShown).takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.review_page_new, it, it) },
-                            againShown.takeIf { it > 0 }?.let { stringResource(Res.string.review_left_again, it) },
+                            (againShown + forgottenShown).takeIf { it > 0 }?.let { stringResource(Res.string.review_left_again, it) },
                             reviewMinutes(due + newShown, millisPerCard)?.let { stringResource(Res.string.review_page_minutes, it) },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,

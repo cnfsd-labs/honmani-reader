@@ -1,6 +1,8 @@
 package app.honmani.reader.ui.review
 
 import app.honmani.reader.ui.reader.PanelUndo
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.animation.AnimatedVisibility
@@ -694,6 +696,8 @@ private fun ReviewTopBar(
                     ).joinToString(" · ")
                 },
                 style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = MaterialTheme.typography.titleMedium.fontSize),
                 modifier = Modifier.weight(1f),
             )
             // Only once there is something to take back.

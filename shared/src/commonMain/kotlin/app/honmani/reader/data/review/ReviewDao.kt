@@ -136,6 +136,10 @@ interface ReviewDao : TombstoneWriter {
     @Query("SELECT w.id AS id, w.expression AS expression FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE ORDER BY c.due, c.word_id")
     suspend fun dueWords(cutoff: Long, now: Long, retireAfter: Double): List<ReviewWord>
 
+    /** Of the due cards, those forgotten since [from] (the start of today): they are asked once more. */
+    @Query("SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE AND c.last_grade = 1 AND c.last_review_at >= :from")
+    fun observeForgottenSince(cutoff: Long, now: Long, from: Long, retireAfter: Double): Flow<Int>
+
     /** Words with a review since [from] (the start of today), and whether they had one before. */
     @Query(
         "SELECT l.word_id AS wordId, (SELECT MIN($BEFORE) FROM review_log r WHERE r.word_id = l.word_id) < :from AS carried " +
