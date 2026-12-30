@@ -996,7 +996,9 @@
     <string name="anki_deck_details">New cards go to this Anki deck. A word that is in Anki already is not added again.</string>
     <string name="anki_deck_honmani">%1$s (Honmani's own)</string>
     <string name="card_style">Card type</string>
-    <string name="card_style_summary">What goes on the front and back of new cards.</string>
+    <string name="card_style_summary">What goes on the front and back of new cards. With “My own” they go into a note type you have in Anki, such as Lapis or JPMN.</string>
+    <string name="card_preview_front">Front</string>
+    <string name="card_preview_back">Back</string>
     <string name="card_style_details">Honmani: the word, then the sentence with the word marked, with furigana, pitch and meanings on the back. Sentence: the whole sentence on the front; the word, its reading and meaning on the back. My own: cards go into a note type you made in Anki (Lapis, JPMN and others); Honmani only fills its fields and never changes the note type. The Anki package and the text file always use Honmani's own note type.</string>
     <string name="card_style_honmani">Honmani</string>
     <string name="card_style_sentence">Sentence</string>
@@ -2521,6 +2523,7 @@
     <string name="onboarding_japanese">Japanese</string>
     <string name="onboarding_pack_english">English definitions from Jitendex, with kanji, word frequency and pitch accent. About %1$d MB; Wi-Fi recommended.</string>
     <string name="onboarding_pack_japanese">Japanese definitions from Japanese Wiktionary, then Jitendex in English for words it lacks, with kanji, word frequency and pitch accent. About %1$d MB; Wi-Fi recommended.</string>
+    <string name="onboarding_recordings">With 8,500 words spoken by people (%1$d MB)</string>
     <string name="onboarding_download">Download</string>
     <string name="onboarding_downloading">Getting dictionary %1$d of %2$d</string>
     <string name="onboarding_downloading_hint">You can start reading meanwhile: tapping a word looks it up once this is done. Keep Honmani open until then, as some phones pause apps in the background.</string>
@@ -3243,6 +3246,7 @@
     <string name="manga_region_empty">No text found there.</string>
     <string name="manga_region_failed">The text there could not be read. Try again.</string>
     <string name="manga_draw_box">Read text in a box you draw</string>
+    <string name="manga_saved_question">Saved for review. Which of the words you look up become flashcards?</string>
     <string name="manga_words_hint">You can tap any word on the page, or here in the sentence.</string>
     <string name="manga_draw_box_short">Draw a box</string>
     <string name="manga_draw_box_hint">Drag a box over the text</string>

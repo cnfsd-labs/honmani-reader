@@ -34,4 +34,10 @@ class SoundEffectTest {
         for (sound in listOf("ルルル", "プルルル", "ガタガタ", "ドドドッ", "ゴゴゴォ")) assertTrue(sound, SoundEffect.repeats(sound))
         for (name in listOf("トム", "ミミ", "メアリー", "バーバラ", "ジョン・スミス")) assertFalse(name, SoundEffect.repeats(name))
     }
+
+    @Test
+    fun `a bubble that only repeats a sound is a drawn sound`() {
+        for (sound in listOf("チューチュー", "ドキドキ", "ガタガタッ！", "ゴシゴシゴシ")) assertTrue(sound, SoundEffect.isDrawnSound(sound))
+        for (text in listOf("ドキドキする", "わくわく", "ドア", "パパ", "", "チューリップ")) assertFalse(text, SoundEffect.isDrawnSound(text))
+    }
 }

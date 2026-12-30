@@ -396,7 +396,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Manga lookups** keep series, chapter and page (`word_lookup.manga_*`, names as in the manga library, so the same on every device) for "Open in
   manga". Opening a page that way moves the reader's place only once a page is turned.
 - **Drawn sounds are no words** (`SoundEffect`): kana alone with one of them three times in a row (プルルルル) say so in the panel and are not recorded;
-  the dictionary found 縷々 in them. ドキドキ stays a word.
+  the dictionary found 縷々 in them. ドキドキ stays a word, but a bubble of nothing else (`isDrawnSound`) is only saved with the star.
+- **A tap beside every known bubble** reads the place (`readSpot`); kana that begin with no word (`SpotText`) are a misreading and open nothing.
 - **Names in kanji** (`UnknownName`): 2 to 4 kanji of which no dictionary has two together (斉藤) are said to be a possible name, and the single
   character's entry below is not recorded.
 - **A sign that leans on the letter before it** (ー, 〜, 々; `JapaneseText.leansOnBefore`): a tap on it means the word before it, in books too, and one

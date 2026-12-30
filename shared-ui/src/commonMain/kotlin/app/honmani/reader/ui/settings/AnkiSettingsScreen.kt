@@ -1,16 +1,21 @@
 package app.honmani.reader.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,9 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.anki.AnkiCard
@@ -65,6 +75,8 @@ import app.honmani.reader.sharedui.resources.anki_known_summary
 import app.honmani.reader.sharedui.resources.anki_list_failed
 import app.honmani.reader.sharedui.resources.anki_tags
 import app.honmani.reader.sharedui.resources.anki_tags_details
+import app.honmani.reader.sharedui.resources.card_preview_back
+import app.honmani.reader.sharedui.resources.card_preview_front
 import app.honmani.reader.sharedui.resources.card_style
 import app.honmani.reader.sharedui.resources.card_style_custom
 import app.honmani.reader.sharedui.resources.card_style_details
@@ -74,6 +86,11 @@ import app.honmani.reader.sharedui.resources.card_style_summary
 import app.honmani.reader.sharedui.resources.custom_note_type
 import app.honmani.reader.sharedui.resources.custom_note_type_current
 import app.honmani.reader.sharedui.resources.custom_note_type_none_chosen
+import app.honmani.reader.sharedui.resources.onboarding_preview_gloss_en
+import app.honmani.reader.sharedui.resources.onboarding_preview_prefix
+import app.honmani.reader.sharedui.resources.onboarding_preview_reading
+import app.honmani.reader.sharedui.resources.onboarding_preview_suffix
+import app.honmani.reader.sharedui.resources.onboarding_preview_word
 import app.honmani.reader.sharedui.resources.sentence_ends
 import app.honmani.reader.sharedui.resources.sentence_ends_default
 import app.honmani.reader.sharedui.resources.sentence_ends_details
@@ -89,6 +106,7 @@ import app.honmani.reader.ui.anki.label
 import app.honmani.reader.ui.anki.rememberAnkiAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.rememberKnownFromAnki
+import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -362,6 +380,50 @@ private fun CardStylePicker(selected: CardStyle, onSelect: (CardStyle) -> Unit) 
                     },
                 )
             }
+        }
+        // What the reader's own note type looks like only Anki knows.
+        if (selected != CardStyle.CUSTOM) CardPreview(selected)
+    }
+}
+
+/** Front and back of a new card of [style], small, with a sample word. */
+@Composable
+private fun CardPreview(style: CardStyle) {
+    val word = stringResource(Res.string.onboarding_preview_word)
+    val reading = stringResource(Res.string.onboarding_preview_reading)
+    val meaning = stringResource(Res.string.onboarding_preview_gloss_en)
+    val sentence = buildAnnotatedString {
+        append(stringResource(Res.string.onboarding_preview_prefix))
+        withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)) { append(word) }
+        append(stringResource(Res.string.onboarding_preview_suffix))
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(IntrinsicSize.Min),
+    ) {
+        PreviewSide(Res.string.card_preview_front) {
+            if (style == CardStyle.HONMANI) Text(word, style = MaterialTheme.typography.titleLarge.ja())
+            Text(sentence, style = MaterialTheme.typography.bodyMedium.ja(), textAlign = TextAlign.Center)
+        }
+        PreviewSide(Res.string.card_preview_back) {
+            if (style == CardStyle.SENTENCE) Text(word, style = MaterialTheme.typography.titleMedium.ja())
+            Text(reading, style = MaterialTheme.typography.bodyMedium.ja())
+            Text(meaning, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PreviewSide(label: StringResource, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(12.dp)) {
+            Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
         }
     }
 }

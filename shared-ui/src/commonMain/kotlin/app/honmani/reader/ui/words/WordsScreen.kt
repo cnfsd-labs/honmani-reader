@@ -945,15 +945,14 @@ internal fun selectedChipColors() = FilterChipDefaults.filterChipColors(
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
 )
 
-/** Whether to ask which of the words looked up become cards: once, when there are a few of them and a review has shown what a card is. */
+/** Whether to ask which of the words looked up become cards: once, when there are a few of them. */
 @Composable
 private fun asksLookups(learning: List<WordEntity>?): Boolean {
     val container = LocalHonmaniContainer.current
     val settings = container.reviewSettings
-    val reviewed by produceState(false) { value = container.reviewRepository.anyReviews() }
     val asked by settings.askedLookups.collectAsStateWithLifecycle()
     val starredOnly by settings.newStarredOnly.collectAsStateWithLifecycle()
-    return reviewed && !asked && !starredOnly && learning.orEmpty().count { it.lookupCount > 0 && !it.starred } >= ASK_AFTER_LOOKUPS
+    return !asked && !starredOnly && learning.orEmpty().count { it.lookupCount > 0 && !it.starred } >= ASK_AFTER_LOOKUPS
 }
 
 private const val ASK_AFTER_LOOKUPS = 2

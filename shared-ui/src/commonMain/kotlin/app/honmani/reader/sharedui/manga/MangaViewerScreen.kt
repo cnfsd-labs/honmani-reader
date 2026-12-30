@@ -152,6 +152,7 @@ import app.honmani.reader.data.manga.MangaWidePages
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.stats.ReadingDayEntity
 import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.lookup.SpotText
 import app.honmani.reader.lookup.WordAtTap
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.inWriteTransaction
@@ -848,6 +849,16 @@ fun MangaViewerScreen(
                 if (found == null) {
                     emptySpots += spot
                     if (asked) statusBanner = Res.string.manga_region_empty
+                    return@launch
+                }
+                // Nobody asked for it: something that is no word is left alone, and the menu stays.
+                val worth = asked || withContext(Dispatchers.IO) {
+                    SpotText.isWorthShowing(found.text) { text ->
+                        container.dictionaryLookup.lookup(text).entries.firstOrNull()?.source?.length ?: 0
+                    }
+                }
+                if (!worth) {
+                    emptySpots += spot
                     return@launch
                 }
                 val bubble = found.copy(id = "p${spot.pageIndex}_s${page.bubbles.size}")

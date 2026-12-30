@@ -3,6 +3,9 @@ package app.honmani.reader.sharedui.reader
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.sharedui.resources.listen_failed
 import app.honmani.reader.sharedui.resources.lookup_choose_meaning
+import app.honmani.reader.sharedui.resources.manga_saved_question
+import app.honmani.reader.sharedui.resources.review_lookups_all
+import app.honmani.reader.sharedui.resources.review_lookups_starred
 import app.honmani.reader.ui.anki.label
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.reader.LocalShowPitch
@@ -316,6 +319,9 @@ fun SharedLookupPanel(
         request.manga != null && request.sentence.length > HINT_FROM && container.mangaShelfSettings.takeWordsHint()
     }
 
+    // Whether every word looked up is wanted as a flashcard: asked at the first one saved from a manga.
+    var asksSaved by remember(request) { mutableStateOf(false) }
+
     // Back from a word looked up inside another one, the first is as it was left: what was open, and where.
     val places = remember(request) { ArrayList<LookupPlace>() }
     val depth = stack.size
@@ -463,7 +469,7 @@ fun SharedLookupPanel(
             val top = grouped.first()
             // Coming back to it is no second lookup.
             if (!again && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null && !LookupGroups.isGrammarWord(top) &&
-                !LookupGroups.isLeftover(top, request.sentence, sentenceOffset)
+                !LookupGroups.isLeftover(top, request.sentence, sentenceOffset) && !(request.manga != null && SoundEffect.isDrawnSound(request.sentence))
             ) {
                 // Also when the next word is tapped meanwhile: half a record could not be taken back.
                 val recorded = withContext(Dispatchers.IO + NonCancellable) {
@@ -472,6 +478,9 @@ fun SharedLookupPanel(
                 primaryUndo = recorded
                 savedKey = WordRepository.key(top.expression, top.reading)
                 container.keepPicture(request, sentenceOffset, top.source)
+                // Books say it in the page. Not together with the other hint.
+                val reviews = container.reviewSettings
+                if (request.manga != null && !wordsHint && !reviews.askedLookups.value && !reviews.newStarredOnly.value && container.savedWordsHint.take()) asksSaved = true
             }
             val (starred, learned, ignored, inAnki, due) = withContext(Dispatchers.IO) {
                 val s = container.wordRepository.starredAmong(pairs)
@@ -541,6 +550,17 @@ fun SharedLookupPanel(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    if (asksSaved) {
+                        fun answer(onlyStarred: Boolean) {
+                            asksSaved = false
+                            container.reviewSettings.answerLookups(onlyStarred)
+                        }
+                        Text(stringResource(Res.string.manga_saved_question), style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { answer(onlyStarred = false) }) { Text(stringResource(Res.string.review_lookups_all)) }
+                            TextButton(onClick = { answer(onlyStarred = true) }) { Text(stringResource(Res.string.review_lookups_starred)) }
+                        }
                     }
                 }
             }

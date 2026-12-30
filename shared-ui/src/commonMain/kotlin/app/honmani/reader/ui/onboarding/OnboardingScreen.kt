@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -68,6 +70,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -85,6 +88,7 @@ import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.dictionary.ImportStatus
 import app.honmani.reader.data.library.SampleBook
+import app.honmani.reader.sharedui.ocr.bytesToMbInt
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
@@ -126,6 +130,7 @@ import app.honmani.reader.sharedui.resources.onboarding_preview_reading
 import app.honmani.reader.sharedui.resources.onboarding_preview_suffix
 import app.honmani.reader.sharedui.resources.onboarding_preview_word
 import app.honmani.reader.sharedui.resources.onboarding_ready
+import app.honmani.reader.sharedui.resources.onboarding_recordings
 import app.honmani.reader.sharedui.resources.onboarding_retry
 import app.honmani.reader.sharedui.resources.onboarding_sample
 import app.honmani.reader.sharedui.resources.onboarding_sample_longer
@@ -296,6 +301,9 @@ fun OnboardingScreen(
     val effectiveJapanese = StarterPackState.activePackJapanese(dictionariesState) ?: japanese
     val pack = DictionaryCatalog.starterPack(effectiveJapanese)
     val withNotifications = rememberWithNotifications()
+    val container = LocalHonmaniContainer.current
+    val spoken by container.wordRecordings.isInstalled.collectAsStateWithLifecycle()
+    var recordings by rememberSaveable { mutableStateOf(true) }
     val download = {
         dictionaries.dismissFailures()
         // Marked started and advanced only when the downloads are queued: the permission question
@@ -303,6 +311,8 @@ fun OnboardingScreen(
         withNotifications {
             started = true
             pack.forEach(dictionaries::download)
+            // Unticked, the offer still comes at the first word the device's voice says.
+            if (recordings && !spoken) container.answerRecordings(download = true)
             page = page.next()
         }
     }
@@ -312,6 +322,9 @@ fun OnboardingScreen(
         japanese = effectiveJapanese,
         onJapaneseChange = { japanese = it },
         sizeMb = pack.sumOf { it.sizeMb },
+        recordingsMb = if (spoken) null else bytesToMbInt(container.wordRecordings.sizeBytes),
+        recordings = recordings,
+        onRecordingsChange = { recordings = it },
         pack = StarterPackState.of(pack, dictionariesState, started),
         onDownload = download,
         onRetry = { dictionaries.retryFailed(pack) },
@@ -332,6 +345,9 @@ private fun OnboardingContent(
     japanese: Boolean,
     onJapaneseChange: (Boolean) -> Unit,
     sizeMb: Int,
+    recordingsMb: Int?,
+    recordings: Boolean,
+    onRecordingsChange: (Boolean) -> Unit,
     pack: StarterPackState,
     onDownload: () -> Unit,
     onRetry: () -> Unit,
@@ -410,6 +426,9 @@ private fun OnboardingContent(
                                     japanese = japanese,
                                     onJapaneseChange = onJapaneseChange,
                                     sizeMb = sizeMb,
+                                    recordingsMb = recordingsMb,
+                                    recordings = recordings,
+                                    onRecordingsChange = onRecordingsChange,
                                     pack = pack,
                                     onDownload = onDownload,
                                     onRetry = onRetry,
@@ -441,6 +460,10 @@ private fun DictionariesStep(
     japanese: Boolean,
     onJapaneseChange: (Boolean) -> Unit,
     sizeMb: Int,
+    /** The size of the recordings by native speakers; null once they are here. */
+    recordingsMb: Int?,
+    recordings: Boolean,
+    onRecordingsChange: (Boolean) -> Unit,
     pack: StarterPackState,
     onDownload: () -> Unit,
     onRetry: () -> Unit,
@@ -489,6 +512,19 @@ private fun DictionariesStep(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (pack == StarterPackState.NotStarted && recordingsMb != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().toggleable(recordings, role = Role.Checkbox, onValueChange = onRecordingsChange),
+            ) {
+                Checkbox(recordings, onCheckedChange = null)
+                Text(
+                    stringResource(Res.string.onboarding_recordings, recordingsMb),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 12.dp).padding(vertical = 8.dp),
+                )
+            }
+        }
         if (pack == StarterPackState.NotStarted) {
             Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(Res.string.onboarding_download))
