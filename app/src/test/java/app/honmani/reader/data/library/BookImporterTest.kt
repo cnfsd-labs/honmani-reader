@@ -173,11 +173,8 @@ class BookImporterTest {
         }
         val failingImporter = BookImporter(failing, booksDir, coversDir, now = { 1_000L })
 
-        try {
-            failingImporter.import(TestBooks.epub().inputStream(), "neko.epub")
-            org.junit.Assert.fail("expected the insert error")
-        } catch (_: IllegalStateException) {
-        }
+        // Said as a book that can't be added: thrown on, it closed the app.
+        assertEquals(BookImporter.Result.Unreadable, failingImporter.import(TestBooks.epub().inputStream(), "neko.epub"))
         assertEquals(emptyList<String>(), booksDir.list()!!.toList())
         assertEquals(emptyList<String>(), coversDir.list()!!.toList())
     }

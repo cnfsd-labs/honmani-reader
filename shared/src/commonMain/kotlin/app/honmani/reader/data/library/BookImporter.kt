@@ -67,7 +67,7 @@ class BookImporter(
         source: BookSource = BookSource.FILE,
         sourceId: String? = null,
     ): Result = mutex.withLock {
-        withContext(Dispatchers.IO) { importLocked(input, displayName, source, sourceId) }
+        withContext(Dispatchers.IO) { orUnreadable { importLocked(input, displayName, source, sourceId) } }
     }
 
     /**
@@ -83,8 +83,18 @@ class BookImporter(
         sourceId: String? = null,
     ): Result = mutex.withLock {
         withContext(Dispatchers.IO) {
-            importGeneratedEpubLocked(epubFile, sourceHash, displayName, source, sourceId)
+            orUnreadable { importGeneratedEpubLocked(epubFile, sourceHash, displayName, source, sourceId) }
         }
+    }
+
+    /** A book nothing here foresaw is one more unreadable book, not the end of the app. */
+    private inline fun orUnreadable(import: () -> Result): Result = try {
+        import()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RuntimeException) {
+        HonmaniLog.w("Honmani.import", "A book could not be added", e)
+        Result.Unreadable
     }
 
     private suspend fun importGeneratedEpubLocked(

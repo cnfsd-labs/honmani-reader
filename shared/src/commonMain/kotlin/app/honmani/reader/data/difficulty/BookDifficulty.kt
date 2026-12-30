@@ -344,7 +344,7 @@ object Difficulty {
     private const val COLOPHON = "底本："
 
     /** Short stories count; a page or two doesn't. */
-    private const val MIN_WORDS = 500
+    private const val MIN_WORDS = 250
 
     private const val SENTENCE_ENDS = "。！？!?\n"
 

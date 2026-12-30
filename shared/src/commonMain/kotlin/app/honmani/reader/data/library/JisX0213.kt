@@ -8,6 +8,8 @@ import java.nio.ByteBuffer
  * resource built by `scripts/jisx0213/build_jisx0213.py`; it is read once, on first use.
  */
 object JisX0213 {
+    /** Absolute: the release build renames packages, and a name alone is looked for beside the renamed class. */
+    internal const val PATH = "/app/honmani/reader/data/library/jisx0213.bin"
     private const val CELLS = 94
     private const val POINT_BITS = 18
 
@@ -33,7 +35,7 @@ object JisX0213 {
     }
 
     private fun load(): Array<IntArray> {
-        val stream = checkNotNull(JisX0213::class.java.getResourceAsStream("jisx0213.bin")) { "jisx0213.bin missing" }
+        val stream = checkNotNull(JisX0213::class.java.getResourceAsStream(PATH)) { "$PATH missing" }
         // Read whole: available() may say 0 before the end of a stream from inside the APK.
         val bytes = stream.use { it.readBytes() }
         val buffer = ByteBuffer.wrap(bytes, bytes.indexOf('\n'.code.toByte()) + 1, 0)

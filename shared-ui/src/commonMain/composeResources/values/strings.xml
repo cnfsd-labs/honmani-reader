@@ -1803,8 +1803,8 @@
     <!-- Joins review_done_remembered and review_done_again when both are above zero. -->
     <string name="review_done_counts">%1$s · %2$s</string>
     <plurals name="review_done_remembered">
-        <item quantity="one">%1$d got it</item>
-        <item quantity="other">%1$d got it</item>
+        <item quantity="one">%1$d word done</item>
+        <item quantity="other">%1$d words done</item>
     </plurals>
     <plurals name="review_done_again">
         <item quantity="one">%1$d needed another try</item>

@@ -594,7 +594,8 @@ private fun Statistics(stats: BookStatistics) {
                 label = stringResource(Res.string.book_read_so_far),
                 value = number(stats.position),
                 // Characters read: the book's length when known, else the unit alone.
-                detail = stats.bookCharacters?.let { stringResource(Res.string.book_of_characters, number(it)) }
+                // The reader counts them when the book is first opened; until then as its difficulty was measured.
+                detail = (stats.bookCharacters ?: stats.difficulty?.characters?.takeIf { it > 0 })?.let { stringResource(Res.string.book_of_characters, number(it)) }
                     ?: pluralStringResource(Res.plurals.book_characters_unit, stats.position.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
