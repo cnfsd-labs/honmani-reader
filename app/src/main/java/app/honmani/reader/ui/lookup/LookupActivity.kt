@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.core.content.IntentCompat
 import app.honmani.reader.AndroidPlatformActions
 import app.honmani.reader.HonmaniApplication
@@ -28,9 +29,18 @@ import app.honmani.reader.ui.theme.HonmaniAppTheme
  * is a book: it goes on to the library.
  */
 class LookupActivity : ComponentActivity() {
+    /** Made once in [onCreate]: it registers for results, which Android allows only there. */
+    private lateinit var actions: AndroidPlatformActions
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        actions = AndroidPlatformActions(this)
+        show()
+    }
+
+    /** Shows what the intent asks for. */
+    private fun show() {
         val shared = sharedFile(intent)
         val picture = shared?.takeIf { intent.type.orEmpty().startsWith("image/") }
         if (shared != null && picture == null) {
@@ -40,7 +50,6 @@ class LookupActivity : ComponentActivity() {
         }
         val text = textOf(intent)
         val container = (application as HonmaniApplication).container
-        val actions = AndroidPlatformActions(this)
         setContent {
             HonmaniAppTheme(container) {
                 CompositionLocalProvider(
@@ -53,15 +62,18 @@ class LookupActivity : ComponentActivity() {
                         finish()
                     }
                     AppBarIcons()
-                    if (picture != null) {
-                        PictureLookupScreen(load = { read(picture) }, onDone = ::finish, onOpenDictionaries = openDictionaries)
-                    } else {
-                        LookupScreen(
-                            initialText = text,
-                            onDone = ::finish,
-                            onOpenDictionaries = openDictionaries,
-                            preview = isPreview(intent),
-                        )
+                    // Another text or picture starts afresh, see onNewIntent.
+                    key(text, picture) {
+                        if (picture != null) {
+                            PictureLookupScreen(load = { read(picture) }, onDone = ::finish, onOpenDictionaries = openDictionaries)
+                        } else {
+                            LookupScreen(
+                                initialText = text,
+                                onDone = ::finish,
+                                onOpenDictionaries = openDictionaries,
+                                preview = isPreview(intent),
+                            )
+                        }
                     }
                     RecordingsOffer()
                     AnkiProblemDialog(onOpenCardSettings = {
@@ -71,6 +83,13 @@ class LookupActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Another text while this window is still there (an app that starts it as a new task): shows that one. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        show()
     }
 
     private fun sharedFile(intent: Intent?): Uri? =
