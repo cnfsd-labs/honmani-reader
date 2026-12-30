@@ -14,7 +14,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.MainActivity
+import app.honmani.reader.HonmaniActivity
 import app.honmani.reader.R
 import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.diagnostics.logWarning
@@ -65,7 +65,7 @@ class ReviewReminderWorker(context: Context, parameters: WorkerParameters) : Cor
         val open = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_REVIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(context, HonmaniActivity::class.java).setAction(SearchRequests.ACTION_REVIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

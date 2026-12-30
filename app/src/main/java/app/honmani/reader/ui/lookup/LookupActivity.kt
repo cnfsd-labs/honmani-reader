@@ -11,7 +11,7 @@ import androidx.compose.runtime.key
 import androidx.core.content.IntentCompat
 import app.honmani.reader.AndroidPlatformActions
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.MainActivity
+import app.honmani.reader.HonmaniActivity
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.textOf
@@ -58,7 +58,7 @@ class LookupActivity : ComponentActivity() {
                     LocalPlatformActions provides actions,
                 ) {
                     val openDictionaries = {
-                        startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_DICTIONARIES))
+                        startActivity(Intent(this, HonmaniActivity::class.java).setAction(SearchRequests.ACTION_DICTIONARIES))
                         finish()
                     }
                     AppBarIcons()
@@ -77,7 +77,7 @@ class LookupActivity : ComponentActivity() {
                     }
                     RecordingsOffer()
                     AnkiProblemDialog(onOpenCardSettings = {
-                        startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_ANKI_SETTINGS))
+                        startActivity(Intent(this, HonmaniActivity::class.java).setAction(SearchRequests.ACTION_ANKI_SETTINGS))
                         finish()
                     })
                 }
@@ -102,7 +102,7 @@ class LookupActivity : ComponentActivity() {
     /** Hands a shared text file to the library, with this activity's permission to read it. */
     private fun forwardBook(file: Uri) {
         startActivity(
-            Intent(this, MainActivity::class.java)
+            Intent(this, HonmaniActivity::class.java)
                 .setAction(Intent.ACTION_SEND)
                 .setType(intent.type ?: "text/plain")
                 .putExtra(Intent.EXTRA_STREAM, file)

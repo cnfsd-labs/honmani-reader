@@ -11,7 +11,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   closed test (key outside git, testing tracks only; it stops if an earlier version is still in review).
 - **Versions:** AGP 9.5 with built-in Kotlin (no `org.jetbrains.kotlin.android`), Gradle 9.9, Kotlin
   2.5, KSP 2.3 (move together), compileSdk 37.2 (Compose 1.13 needs 37.1+), targetSdk 36 (raise deliberately).
-- **Database:** one Room database, schema version 2 in `app/schemas` (configured by `shared/build.gradle.kts`), manual DI in `AppContainer` / `DesktopContainer`
+- **Database:** one Room database, schema version 2 (frozen since 2026-12-30) in `app/schemas` (configured by `shared/build.gradle.kts`), manual DI in `AppContainer` / `DesktopContainer`
   (no Hilt). Version 1 is frozen since 2026-12-22, for the closed test; it was edited in place before, so
   an install from before that day must be uninstalled (identity-hash crash, "Room cannot
   verify the data integrity": dev machines only, since both backup rule files exclude the DB).
@@ -280,7 +280,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   by default, an exception to no background work). `PlaybackService` (mediaPlayback foreground service,
   framework `MediaSession`, no media3) only shows and controls what the reader screen plays
   (`PlaybackHub`); leaving the book for the library or closing the app ends it. Off = pause on ON_STOP.
-- **Shown over every screen** means three places: `SharedHonmaniApp` is the desktop's root, Android's are `MainActivity` and `LookupActivity`.
+- **Shown over every screen** means three places: `SharedHonmaniApp` is the desktop's root, Android's are `HonmaniActivity` and `LookupActivity`.
 - **Recorded words** (`WordRecordings`): deck recording, then Kanji alive's archive (kept as one zip, AAC plays everywhere), then the reader's own address, then
   the voice. `shared/assets/word-recordings.txt` is made from `language-data/ka_data.csv` of kanjialive/kanji-data-media: the n-th example of a kanji is
   `<kname>_06_<n-th letter>`; checked by comparing lengths of words and files (0.81 against 0.25 when shifted by one). No address is suggested:

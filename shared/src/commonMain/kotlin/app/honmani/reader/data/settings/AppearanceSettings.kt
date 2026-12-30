@@ -109,6 +109,12 @@ fun contrastingAccent(accent: Accent, customHue: Float): Accent {
     }
 }
 
+/** The named colour closest to a [hue] in degrees: the app icon of a custom accent. */
+fun nearestAccent(hue: Float): Accent = RandomAccent.CHOICES.filter { it != Accent.SLATE }.minBy { choice ->
+    val apart = kotlin.math.abs(hueOf(choice.color!!) - hue) % 360f
+    minOf(apart, 360f - apart)
+}
+
 /** The hue of an ARGB [color] in degrees. */
 private fun hueOf(color: Long): Float {
     val r = (color shr 16 and 0xFF) / 255f
@@ -326,6 +332,23 @@ class AppearanceSettings(
         preferences.edit { putBoolean(KEY_LOOKUP_ANIMATION, on) }
     }
 
+    private val _accentIcon = MutableStateFlow(devicePreferences.getBoolean(KEY_ACCENT_ICON, false))
+
+    /** Whether the app's icon takes the accent colour. Of this device only: launchers differ in what they make of it. */
+    val accentIcon: StateFlow<Boolean> = _accentIcon.asStateFlow()
+
+    fun setAccentIcon(on: Boolean) {
+        _accentIcon.value = on
+        devicePreferences.edit { putBoolean(KEY_ACCENT_ICON, on) }
+    }
+
+    /** The colour of the app's icon now; the colours of the system have none of their own. */
+    fun iconAccent(): Accent = when {
+        !_accentIcon.value || _accent.value == Accent.SYSTEM -> Accent.DEFAULT
+        _accent.value == Accent.CUSTOM -> nearestAccent(_customHue.value)
+        else -> _accent.value
+    }
+
     private val _eInk = MutableStateFlow(devicePreferences.getBoolean(KEY_EINK, false))
 
     /**
@@ -490,6 +513,7 @@ class AppearanceSettings(
         const val KEY_SOUNDS = "ui_sounds"
         const val KEY_ANIMATIONS = "ui_animations"
         const val KEY_LOOKUP_ANIMATION = "lookup_panel_animation"
+        const val KEY_ACCENT_ICON = "accent_icon"
         const val KEY_EINK = "eink_mirror"
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_SHELF_AS_LIST = "library_as_list"

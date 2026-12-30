@@ -116,6 +116,7 @@ import app.honmani.reader.sharedui.resources.review_settings_swipe_before_reveal
 import app.honmani.reader.sharedui.resources.review_suspend
 import app.honmani.reader.sharedui.resources.search_words_about
 import app.honmani.reader.sharedui.resources.search_words_accent
+import app.honmani.reader.sharedui.resources.search_words_accent_icon
 import app.honmani.reader.sharedui.resources.search_words_ai_explain
 import app.honmani.reader.sharedui.resources.search_words_ambience
 import app.honmani.reader.sharedui.resources.search_words_animations
@@ -183,6 +184,8 @@ import app.honmani.reader.sharedui.resources.sentence_ends
 import app.honmani.reader.sharedui.resources.sentence_speed
 import app.honmani.reader.sharedui.resources.sentence_speed_details
 import app.honmani.reader.sharedui.resources.settings_accent
+import app.honmani.reader.sharedui.resources.settings_accent_icon
+import app.honmani.reader.sharedui.resources.settings_accent_icon_details
 import app.honmani.reader.sharedui.resources.settings_accent_random
 import app.honmani.reader.sharedui.resources.settings_accent_random_details
 import app.honmani.reader.sharedui.resources.settings_ai_explain_summary
@@ -311,6 +314,7 @@ enum class SettingsRow(val page: SettingsPage) {
     ACCENT(SettingsPage.APPEARANCE),
     MANGA_ACCENT(SettingsPage.APPEARANCE),
     RANDOM_ACCENT(SettingsPage.APPEARANCE),
+    ACCENT_ICON(SettingsPage.APPEARANCE),
     SOUNDS(SettingsPage.APPEARANCE),
     ANIMATIONS(SettingsPage.APPEARANCE),
     COVER_DIFFICULTY(SettingsPage.APPEARANCE),
@@ -359,7 +363,7 @@ enum class SettingsRow(val page: SettingsPage) {
     fun isShown(hasCatalogs: Boolean, isDesktop: Boolean): Boolean = when (this) {
         AUTO_IMPORT -> hasCatalogs
         MOBILE_DATA -> hasCatalogs && !isDesktop
-        KEEP_PLAYING, WIDGET, DIAGNOSTICS -> !isDesktop
+        KEEP_PLAYING, WIDGET, DIAGNOSTICS, ACCENT_ICON -> !isDesktop
         MANGA_TRACKING -> MangaTracking.signInPage(isDesktop) != null
         else -> true
     }
@@ -518,6 +522,10 @@ enum class SettingsEntry(
     RANDOM_ACCENT(
         SettingsPage.APPEARANCE, Res.string.settings_accent_random, Res.string.settings_accent_random_details,
         SettingsRow.RANDOM_ACCENT, Res.string.search_words_random_accent,
+    ),
+    ACCENT_ICON(
+        SettingsPage.APPEARANCE, Res.string.settings_accent_icon, Res.string.settings_accent_icon_details,
+        SettingsRow.ACCENT_ICON, Res.string.search_words_accent_icon,
     ),
     SOUNDS(
         SettingsPage.APPEARANCE, Res.string.settings_sounds, Res.string.settings_sounds_details,

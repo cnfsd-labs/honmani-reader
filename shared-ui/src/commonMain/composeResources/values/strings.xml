@@ -13,6 +13,8 @@
     <string name="settings_accent">Accent colour</string>
     <string name="settings_manga_accent">Own colour for manga</string>
     <string name="settings_manga_accent_details">For the library’s Manga side and while you read manga. Books keep the accent colour.</string>
+    <string name="settings_accent_icon">App icon in the accent colour</string>
+    <string name="settings_accent_icon_details">Changes when you leave the app. Some home screens put the icon in a new place then.</string>
     <string name="settings_accent_random">Random accent colour</string>
     <string name="settings_accent_random_details">A different named colour each time; picking one turns this off.</string>
     <string name="settings_accent_random_off">Off</string>
@@ -448,6 +450,7 @@
     <string name="search_words_edge_taps">tap zones left right</string>
     <string name="search_words_accent">color theme purple blue green</string>
     <string name="search_words_manga_accent">accent color theme second two</string>
+    <string name="search_words_accent_icon">launcher home screen logo color theme</string>
     <string name="search_words_random_accent">color theme daily</string>
     <string name="search_words_stacks">stack group series volumes folder library shelf</string>
     <string name="search_words_animations">motion transitions reduce</string>

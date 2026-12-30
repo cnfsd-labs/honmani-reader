@@ -94,6 +94,9 @@ class AppearanceSettingsTest {
     @Test
     fun theContrastingAccentIsFarAwayOnTheColourCircle() {
         assertEquals(Accent.AMBER, contrastingAccent(Accent.PURPLE, 0f))
+        // The icon of a custom colour is the closest there is.
+        assertEquals(Accent.RED, nearestAccent(355f))
+        assertEquals(Accent.GREEN, nearestAccent(135f))
         for (accent in Accent.entries) assertNotEquals(accent, contrastingAccent(accent, 120f))
     }
 

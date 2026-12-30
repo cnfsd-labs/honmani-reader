@@ -11,6 +11,9 @@ License 1.1, © The Shippori Mincho Project Authors) on a deep purple gradient.
 - The monochrome launcher icon and the notification icon are vectors of the same character's
   outline (`ic_launcher_monochrome.xml`, `ic_notification.xml`).
 
+- The same icon in the other accent colours (Settings → Appearance → "App icon in the accent colour") is drawn as
+  vectors: `python3 scripts/launcher-icons.py app/src/main/res`.
+
 Colours: gradient #7457B0 → #4B3C8C → #2F2766 with a #8E6CC4 glow at the top, character
 #FBF6EC.
 

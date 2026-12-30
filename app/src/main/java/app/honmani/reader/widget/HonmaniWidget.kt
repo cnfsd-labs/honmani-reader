@@ -50,7 +50,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.MainActivity
+import app.honmani.reader.HonmaniActivity
 import app.honmani.reader.R
 import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.stats.GoalProgress
@@ -190,7 +190,7 @@ class RefreshWidgetAction : ActionCallback {
 private fun Content(model: WidgetModel, cover: Bitmap?) {
     val context = LocalContext.current
     val large = LocalSize.current.width >= HonmaniWidget.LARGE.width && LocalSize.current.height >= HonmaniWidget.LARGE.height
-    val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
+    val openApp = actionStartActivity(Intent(context, HonmaniActivity::class.java))
     Column(
         modifier = GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(16.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp).clickable(openApp),
@@ -230,7 +230,7 @@ private fun BookPart(book: WidgetBook?, cover: Bitmap?, roomy: Boolean) {
         return
     }
     val open = actionStartActivity(
-        Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_OPEN_BOOK)
+        Intent(context, HonmaniActivity::class.java).setAction(SearchRequests.ACTION_OPEN_BOOK)
             .putExtra(SearchRequests.EXTRA_BOOK_ID, book.id),
     )
     Row(modifier = GlanceModifier.fillMaxWidth().clickable(open), verticalAlignment = Alignment.CenterVertically) {
@@ -278,7 +278,7 @@ private fun BookPart(book: WidgetBook?, cover: Bitmap?, roomy: Boolean) {
 @Composable
 private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int, tile: Boolean = false) {
     val context = LocalContext.current
-    val review = actionStartActivity(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_REVIEW))
+    val review = actionStartActivity(Intent(context, HonmaniActivity::class.java).setAction(SearchRequests.ACTION_REVIEW))
     val text = if (due == 0) {
         context.getString(R.string.widget_no_cards_due)
     } else {
@@ -336,7 +336,7 @@ private fun GoalPart(goal: WidgetGoal?, minutesToday: Int, modifier: GlanceModif
     val context = LocalContext.current
     // Without a goal the time read stands alone, and a tap opens Progress; with one it refreshes.
     val action = if (goal == null) {
-        actionStartActivity(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_PROGRESS))
+        actionStartActivity(Intent(context, HonmaniActivity::class.java).setAction(SearchRequests.ACTION_PROGRESS))
     } else {
         actionRunCallback<RefreshWidgetAction>()
     }

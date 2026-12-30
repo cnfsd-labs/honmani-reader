@@ -568,6 +568,11 @@ private fun SettingsRowContent(
         SettingsRow.ACCENT -> AccentSection()
         SettingsRow.MANGA_ACCENT -> MangaAccentSection()
         SettingsRow.RANDOM_ACCENT -> RandomAccentSection()
+        SettingsRow.ACCENT_ICON -> {
+            val appearance = LocalHonmaniContainer.current.appearanceSettings
+            val on by appearance.accentIcon.collectAsStateWithLifecycle()
+            SettingsSwitchRow(SettingsEntry.ACCENT_ICON, checked = on, onCheckedChange = appearance::setAccentIcon)
+        }
         SettingsRow.SOUNDS -> SoundsSection()
         SettingsRow.ANIMATIONS -> AnimationsSection()
         SettingsRow.COVER_DIFFICULTY -> CoverDifficultySection()

@@ -332,7 +332,7 @@ class AndroidPlatformActions(
     }
 
     override fun setVolumePageTurn(onTurn: ((next: Boolean) -> Unit)?) {
-        (activity as? MainActivity)?.volumePageTurn = onTurn
+        (activity as? HonmaniActivity)?.volumePageTurn = onTurn
     }
 
     override val ankiProblem = mutableStateOf<AnkiProblemNotice?>(null)

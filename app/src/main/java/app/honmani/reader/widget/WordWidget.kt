@@ -40,7 +40,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.MainActivity
+import app.honmani.reader.HonmaniActivity
 import app.honmani.reader.R
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
@@ -168,7 +168,7 @@ class TurnWordAction : ActionCallback {
 @Composable
 private fun WordContent(word: WidgetWord?, open: Boolean, day: Long) {
     val context = LocalContext.current
-    val tap = if (word == null) actionStartActivity(Intent(context, MainActivity::class.java)) else actionRunCallback<TurnWordAction>(actionParametersOf(WordWidget.SHOWN_DAY to day))
+    val tap = if (word == null) actionStartActivity(Intent(context, HonmaniActivity::class.java)) else actionRunCallback<TurnWordAction>(actionParametersOf(WordWidget.SHOWN_DAY to day))
     // One row of the home screen is about 60 dp high: the answer takes the word's place.
     val low = LocalSize.current.height < LOW
     Column(

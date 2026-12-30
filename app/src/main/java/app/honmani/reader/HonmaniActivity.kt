@@ -28,7 +28,7 @@ import app.honmani.reader.widget.HonmaniWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class HonmaniActivity : ComponentActivity() {
     /**
      * Turns a page (true: the next) when a volume button is pressed; set while a book is open
      * and the reader wants it, so the buttons change the volume everywhere else.
@@ -130,6 +130,20 @@ class MainActivity : ComponentActivity() {
         // (if the reader turned it on) are brought up to date.
         val container = (application as HonmaniApplication).container
         if (!isChangingConfigurations) container.saveAutoBackup()
+        if (!isChangingConfigurations) {
+            val app = applicationContext
+            container.applicationScope.launch(Dispatchers.IO) {
+                try {
+                    if (AppIcon.show(app, container.appearanceSettings.iconAccent())) {
+                        // They hang on the entry that was just switched off.
+                        addSearchShortcut(app)
+                        addReviewShortcut(app)
+                    }
+                } catch (e: RuntimeException) {
+                    android.util.Log.w("Honmani", "Changing the app icon failed", e)
+                }
+            }
+        }
         // The home-screen widget (if placed) shows what was read, reviewed or set in this visit.
         if (!isChangingConfigurations) HonmaniWidget.refresh(this)
     }
@@ -208,7 +222,7 @@ private fun addSearchShortcut(context: Context) {
         .setShortLabel(context.getString(R.string.shortcut_search))
         .setLongLabel(context.getString(R.string.shortcut_search_long))
         .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_search))
-        .setIntent(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_SEARCH))
+        .setIntent(Intent(context, HonmaniActivity::class.java).setAction(SearchRequests.ACTION_SEARCH))
         .build()
     try {
         ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
@@ -224,7 +238,7 @@ private fun addReviewShortcut(context: Context) {
         .setShortLabel(context.getString(R.string.shortcut_review))
         .setLongLabel(context.getString(R.string.shortcut_review_long))
         .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_review))
-        .setIntent(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_REVIEW))
+        .setIntent(Intent(context, HonmaniActivity::class.java).setAction(SearchRequests.ACTION_REVIEW))
         .build()
     try {
         ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)

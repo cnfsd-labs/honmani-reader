@@ -22,7 +22,7 @@ Books are rendered by ッツ Ebook Reader (ttu) in a WebView / WebView2; the res
 - **Network:** any new use goes into `docs/privacy-policy.md` in the same commit. Gemini stays opt-in.
 - **Permanent, never change:** application id `app.honmani.reader`, reader origin
   `https://appassets.androidplatform.net`, backed-up setting names and types, Anki note type ids.
-- **Database:** versions in `app/schemas/released.txt` are frozen (1 since the closed test). Every change needs the
+- **Database:** versions in `app/schemas/released.txt` are frozen (1 and 2, in the closed test). Every change needs the
   next version, a migration and a test; never a destructive fallback.
 - **New setting:** a `SettingsEntry` in `SettingsIndex.kt`, and `Backup.SETTING_TYPES` if backed up.
 - **New animation:** check `LocalMotionEnabled`.

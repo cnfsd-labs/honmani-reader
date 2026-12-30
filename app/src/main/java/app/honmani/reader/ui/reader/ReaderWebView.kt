@@ -52,7 +52,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.MainActivity
+import app.honmani.reader.HonmaniActivity
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.words.Sentences
 import app.honmani.reader.data.words.WordMark
@@ -343,7 +343,7 @@ fun ReaderWebView(
     }
 
     // ttu turns pages on PageDown and PageUp in every reading mode and direction.
-    val activity = LocalActivity.current as? MainActivity
+    val activity = LocalActivity.current as? HonmaniActivity
     DisposableEffect(activity, volumeKeysTurnPages && inBook) {
         if (activity != null && volumeKeysTurnPages && inBook) {
             activity.volumePageTurn = { next ->
