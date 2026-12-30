@@ -219,7 +219,10 @@ class OpdsClient(
                     401 -> {
                         val unauthorized = OpdsException(OpdsException.Reason.UNAUTHORIZED, "The server answered 401")
                         if (authorization(server, current) == null) throw unauthorized
-                        val challenge = DigestChallenge.from(connection.headerFields["WWW-Authenticate"].orEmpty())
+                        val challenge = DigestChallenge.from(
+                            // HTTP/2 proxies send it in lower case, and desktop Java's map tells the two apart.
+                            connection.headerFields.filterKeys { it.equals("WWW-Authenticate", ignoreCase = true) }.values.flatten(),
+                        )
                         if (login == null) {
                             // Over http the login waited for this: send it now (not on a hotspot).
                             if (logins.blocked(current)) {

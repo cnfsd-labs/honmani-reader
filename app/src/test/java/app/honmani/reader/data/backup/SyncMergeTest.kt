@@ -446,6 +446,25 @@ class SyncMergeTest {
     }
 
     @Test
+    fun aSentenceShortenedOnOnePhoneIsShortOnTheOther() = runBlocking<Unit> {
+        val a = phone("a")
+        val b = phone("b")
+        val words = WordRepository(a.db) { clock }
+        clock = 1_500
+        words.record(LookedUpWord("猫", "ねこ", "cat", "猫", "庭で猫が寝る。", 2))
+        settle(a, b)
+        clock = 1_800
+        val id = a.findWord()!!.id
+        val lookupId = a.db.wordDao().allLookups(id).single().id
+        a.db.wordDao().setLookupSentence(lookupId, "猫が寝る。", 0, 1)
+        a.db.wordDao().setLastSentence(id, "猫が寝る。", 0, 1, clock)
+        settle(a, b)
+        val there = b.findWord()!!
+        assertEquals("猫が寝る。" to 0, there.lastSentence to there.lastSurfaceStart)
+        assertEquals("猫が寝る。", b.db.wordDao().allLookups(there.id).single().sentence)
+    }
+
+    @Test
     fun aLookupTakenBackWithDontCountStaysGoneOnBothPhones() = runBlocking<Unit> {
         val a = phone("a")
         val b = phone("b")

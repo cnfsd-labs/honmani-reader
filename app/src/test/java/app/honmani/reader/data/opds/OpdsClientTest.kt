@@ -227,7 +227,7 @@ class OpdsClientTest {
                 out.respond("200 OK", FEED)
             } else {
                 val stale = if (params?.get("response") == expected && params?.get("nonce") != nonce) ", stale=true" else ""
-                out.respond("401 Unauthorized", "", "WWW-Authenticate: Digest realm=\"calibre\", nonce=\"$nonce\", qop=\"auth\", opaque=\"o\"$stale")
+                out.respond("401 Unauthorized", "", "www-authenticate: Digest realm=\"calibre\", nonce=\"$nonce\", qop=\"auth\", opaque=\"o\"$stale")
             }
         }
         return server

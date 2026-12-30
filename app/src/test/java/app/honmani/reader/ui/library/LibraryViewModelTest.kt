@@ -1415,6 +1415,9 @@ private class FakeBookDao : BookDao {
     override suspend fun setProgressByTtuId(ttuId: Long, progress: Float) =
         change({ it.ttuId == ttuId }) { it.copy(progress = progress) }
 
+    override suspend fun setPlace(id: Long, progress: Float, characters: Long) =
+        change({ it.id == id }) { it.copy(progress = progress, characters = characters) }
+
     override suspend fun setProgress(id: Long, progress: Float) =
         change({ it.id == id }) { it.copy(progress = progress) }
 

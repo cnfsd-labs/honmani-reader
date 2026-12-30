@@ -198,7 +198,7 @@ class ProgressSync(
         // A new book has no position of its own yet.
         val found = lookup(book, ttuId) { null to 0L } as? Found.Ahead ?: return null
         val pulled = take(found.document, ttuId, found.characters, found.device, setBookmark)
-        books.setProgressByTtuId(ttuId, (found.characters.toDouble() / found.document.total).toFloat())
+        books.setPlace(book.id, (found.characters.toDouble() / found.document.total).toFloat(), found.characters)
         if (found.percentage >= FINISHED_PERCENTAGE) books.setFinished(book.id, now())
         return pulled
     }
@@ -211,7 +211,7 @@ class ProgressSync(
      */
     suspend fun progressOnImport(book: BookEntity) {
         val found = lookup(book, null) { null to 0L } as? Found.Ahead ?: return
-        books.setProgress(book.id, (found.characters.toDouble() / found.document.total).toFloat())
+        books.setPlace(book.id, (found.characters.toDouble() / found.document.total).toFloat(), found.characters)
         if (found.percentage >= FINISHED_PERCENTAGE) books.setFinished(book.id, now())
     }
 

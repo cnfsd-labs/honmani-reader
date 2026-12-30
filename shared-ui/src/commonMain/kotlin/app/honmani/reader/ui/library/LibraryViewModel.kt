@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.ui.reader.OpenTiming
 import kotlinx.coroutines.flow.asStateFlow
@@ -181,7 +182,7 @@ sealed interface LibraryNotice {
 
     data class CopyProtected(val fileName: String) : LibraryNotice
 
-    data class TooLarge(val fileName: String) : LibraryNotice
+    data class TooLarge(val fileName: String, val limit: Long = BookImporter.MAX_BOOK_BYTES) : LibraryNotice
     data class NoSpace(val fileName: String) : LibraryNotice
 
     /** Progress could not be reset; [bookId] lets the snackbar offer a retry. */
@@ -358,6 +359,8 @@ class LibraryViewModel(
      * it), by content hash; the statistics, lookups and saved words stay. Off the main thread.
      */
     private val forgetDerivedData: suspend (String) -> Unit = {},
+    /** Drops a restored position still waiting for a book (by content hash) that starts over. Off the main thread. */
+    private val forgetRestoredPosition: suspend (String) -> Unit = {},
     /** Keeps a finished book that is removed, so the "books finished" counts don't drop. */
     private val recordFinished: suspend (FinishedBookEntity) -> Unit = {},
     /** Deletes a book's reading statistics (its reading days, by book id) and its finished record (by content hash). */
@@ -806,7 +809,7 @@ class LibraryViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: app.honmani.reader.data.TooLargeException) {
-            _notices.send(LibraryNotice.TooLarge(picked.name))
+            _notices.send(LibraryNotice.TooLarge(picked.name, MAX_PDF_BYTES))
             return null
         } catch (e: Exception) {
             logWarning("Honmani.ocr", "Failed to copy picked PDF", e)
@@ -885,7 +888,7 @@ class LibraryViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: app.honmani.reader.data.TooLargeException) {
-            _notices.send(LibraryNotice.TooLarge(picked.name))
+            _notices.send(LibraryNotice.TooLarge(picked.name, MangaArchive.MAX_IMPORT_CBZ_BYTES))
         } catch (e: Exception) {
             logWarning("Honmani.manga", "Standalone CBZ import failed", e)
             _notices.send(LibraryNotice.Unreadable(picked.name))
@@ -972,7 +975,7 @@ class LibraryViewModel(
         val folder = watched.folder ?: return FolderLook()
         val documents = if (watched.isPermitted()) {
             try {
-                openTree(folder)
+                withContext(Dispatchers.IO) { openTree(folder) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -998,9 +1001,11 @@ class LibraryViewModel(
                 }
             }
         }
+        // Another folder was chosen meanwhile: what this scan knows is not about that one.
+        if (watched.folder != folder) return FolderLook()
         if (scan.files.isEmpty() && scan.unreadableFolders > 0) {
             // Keep what the scan marked (removed or oversized files), or it reads them again.
-            watched.seen.save()
+            withContext(Dispatchers.IO) { watched.seen.save() }
             watched.setProblem(true)
             return FolderLook(unreadable = true)
         }
@@ -1010,6 +1015,7 @@ class LibraryViewModel(
         var failed = scan.tooLarge
         try {
             for (file in scan.files) {
+                if (watched.folder != folder) break
                 var removedMeanwhile = false
                 val result = addMutex.withLock {
                     // Removed while this scan was hashing: it stays away.
@@ -1034,7 +1040,7 @@ class LibraryViewModel(
                 }
             }
         } finally {
-            watched.seen.save()
+            withContext(NonCancellable + Dispatchers.IO) { watched.seen.save() }
         }
         FolderLook(imported, failed)
     }
@@ -1055,7 +1061,7 @@ class LibraryViewModel(
             var stopped = false
             var report = false
             try {
-                val documents = openTree(tree)
+                val documents = withContext(Dispatchers.IO) { openTree(tree) }
                 if (documents == null) {
                     _notices.send(LibraryNotice.FolderUnusable)
                     return@launch
@@ -1333,6 +1339,7 @@ class LibraryViewModel(
             try {
                 book.ttuId?.let { ttu.resetProgress(it) }
                 dao.clearProgress(book.id)
+                withContext(Dispatchers.IO) { forgetRestoredPosition(book.contentHash) }
             } catch (_: TtuLibraryException) {
                 _notices.send(LibraryNotice.ResetFailed(book.title, book.id))
             }
@@ -1547,6 +1554,7 @@ class LibraryViewModel(
                         container.audiobooks?.forget(hash)
                         container.restoredBooks.forgetPosition(hash)
                     },
+                    forgetRestoredPosition = { container.restoredBooks.forgetPosition(it) },
                     syncPosition = { book, ttuId, ask ->
                         val ttu = container.ttuLibrary
                         // A restored backup's position, if ttu's own is behind it (ttu forgot the
@@ -1560,8 +1568,10 @@ class LibraryViewModel(
                                     if (characters == null || characters < position.characters) {
                                         ttu.setBookmark(ttuId, position.characters, position.progress.toDouble(), position.savedAt)
                                     }
-                                } catch (_: TtuLibraryException) {
-                                    withContext(Dispatchers.IO) { restored.setPosition(book.contentHash, position) }
+                                } catch (e: Exception) {
+                                    // Also when the reader went back before the book was open.
+                                    withContext(NonCancellable + Dispatchers.IO) { restored.setPosition(book.contentHash, position) }
+                                    if (e !is TtuLibraryException) throw e
                                 }
                             }
                         }

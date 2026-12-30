@@ -70,6 +70,7 @@ import app.honmani.reader.sharedui.resources.backup_failed
 import app.honmani.reader.sharedui.resources.backup_failed_no_space
 import app.honmani.reader.sharedui.resources.backup_failed_title
 import app.honmani.reader.sharedui.resources.backup_folder_details
+import app.honmani.reader.sharedui.resources.backup_folder_is_sync
 import app.honmani.reader.sharedui.resources.backup_folder_last
 import app.honmani.reader.sharedui.resources.backup_folder_now
 import app.honmani.reader.sharedui.resources.backup_folder_now_working
@@ -253,6 +254,8 @@ private fun FolderBackupRow() {
     val container = LocalHonmaniContainer.current
     val folderBackup = container.folderBackup
     val state by folderBackup.state.collectAsStateWithLifecycle()
+    val syncState by container.syncFolder.state.collectAsStateWithLifecycle()
+    val isSyncFolder = remember(state, syncState) { folderBackup.folder != null && folderBackup.folder == container.syncFolder.folder }
     val scope = rememberCoroutineScope()
     var backingUp by remember { mutableStateOf(false) }
     val pick = rememberFolderPicker { folder ->
@@ -272,7 +275,7 @@ private fun FolderBackupRow() {
                 when (val current = state) {
                     FolderBackupState.Off -> null
                     FolderBackupState.Unavailable -> stringResource(Res.string.backup_folder_unavailable)
-                    is FolderBackupState.On -> current.lastAt?.let {
+                    is FolderBackupState.On -> if (isSyncFolder) stringResource(Res.string.backup_folder_is_sync) else current.lastAt?.let {
                         stringResource(
                             Res.string.backup_folder_last,
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)),
@@ -295,7 +298,7 @@ private fun FolderBackupRow() {
             if (state is FolderBackupState.On) folderBackup.disable() else pick()
         },
     )
-    if (state is FolderBackupState.On) {
+    if (state is FolderBackupState.On && !isSyncFolder) {
         ListItem(
             headlineContent = {
                 TextButton(

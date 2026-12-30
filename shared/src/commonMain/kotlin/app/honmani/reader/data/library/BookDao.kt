@@ -79,6 +79,9 @@ interface BookDao {
     @Query("UPDATE book SET progress = :progress WHERE id = :id")
     suspend fun setProgress(id: Long, progress: Float)
 
+    @Query("UPDATE book SET progress = :progress, characters = :characters WHERE id = :id")
+    suspend fun setPlace(id: Long, progress: Float, characters: Long)
+
     /** Sets the progress of every book in [progress] (ttu id to 0..1) in one transaction: observers read once. */
     @Transaction
     suspend fun setProgressByTtuIds(progress: Map<Long, Float>) {

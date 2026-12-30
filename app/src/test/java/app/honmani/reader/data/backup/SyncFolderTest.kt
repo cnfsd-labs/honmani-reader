@@ -102,6 +102,17 @@ class SyncFolderTest {
         BackupCodec.read(ByteArrayInputStream(folder.files.getValue(address)))
 
     @Test
+    fun aRunStillUnderWayWhenSyncIsSwitchedOffLeavesNothingBehind() = runBlocking {
+        fill()
+        assertTrue(sync.choose("content://tree/a"))
+        folder.onList = { sync.disable() }
+        sync.sync()
+
+        assertEquals(SyncFolderState.Off, sync.state.value)
+        assertTrue(device.all.isEmpty())
+    }
+
+    @Test
     fun offByDefaultWritesNothing() = runBlocking {
         fill()
         sync.write()

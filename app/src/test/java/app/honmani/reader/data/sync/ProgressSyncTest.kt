@@ -682,6 +682,7 @@ class ProgressSyncTest {
         sync.progressOnImport(imported)
 
         assertEquals(18f / 31, database.bookDao().find(id)!!.progress, 1e-6f)
+        assertEquals("a backup of now has the place too", 18L, database.bookDao().find(id)!!.characters)
         assertNull(database.bookDao().find(id)!!.finishedAt)
         assertNull(written)
         // Opened for the first time: ttu has no bookmark of its own, so the position is taken.

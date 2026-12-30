@@ -25,6 +25,8 @@ import org.robolectric.RobolectricTestRunner
 
 /** A folder with plain files, and the failures a document provider can show. */
 internal class FakeFolder : FolderTarget {
+    /** What happens elsewhere while the folder is listed. */
+    var onList: () -> Unit = {}
     val files = mutableMapOf<String, ByteArray>()
     val granted = mutableSetOf<String>()
     var denyGrant = false
@@ -93,6 +95,7 @@ internal class FakeFolder : FolderTarget {
     val modified = mutableMapOf<String, Long>()
 
     override fun list(folder: String): List<FolderFile> {
+        onList()
         if (folderGone) throw FileNotFoundException(folder)
         return files.filterKeys { it.substringBeforeLast('/') == folder }
             .map { (address, bytes) -> FolderFile(address, address.substringAfterLast('/'), bytes.size.toLong(), modified[address] ?: 0) }

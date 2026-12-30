@@ -1,6 +1,7 @@
 package app.honmani.reader.data.backup
 
 import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.platform.KeyValueEditor
 import app.honmani.reader.platform.KeyValueStore
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.cancellation.CancellationException
@@ -98,6 +99,11 @@ class SyncFolder(
         }
     }
 
+    /** Held while the settings of a folder are written: a run still under way for the folder before must not write its own into them. */
+    private val changing = Any()
+
+    private fun edit(of: String, block: KeyValueEditor.() -> Unit) = synchronized(changing) { if (device.getString(KEY_FOLDER, null) == of) device.edit(block) }
+
     /** Starts syncing into [folder] (a tree address the reader picked). Returns whether it was accepted. */
     fun choose(folder: String): Boolean {
         try {
@@ -108,7 +114,7 @@ class SyncFolder(
         }
         val earlier = device.getString(KEY_FOLDER, null)
         if (earlier != null && earlier != folder) target.release(earlier)
-        device.edit {
+        synchronized(changing) { device.edit {
             putString(KEY_FOLDER, folder)
             putString(KEY_NAME, target.displayName(folder))
             remove(KEY_LAST)
@@ -123,7 +129,7 @@ class SyncFolder(
             remove(KEY_HELD_NAME)
             remove(KEY_HELD_LATEST)
             putBoolean(KEY_FAILED, false)
-        }
+        } }
         _state.value = read()
         return true
     }
@@ -131,7 +137,7 @@ class SyncFolder(
     /** Stops syncing: gives the folder's right back and forgets it. The file already there stays. */
     fun disable() {
         device.getString(KEY_FOLDER, null)?.let(target::release)
-        device.edit {
+        synchronized(changing) { device.edit {
             remove(KEY_FOLDER)
             remove(KEY_NAME)
             remove(KEY_LAST)
@@ -146,7 +152,7 @@ class SyncFolder(
             remove(KEY_HELD_ADDRESS)
             remove(KEY_HELD_NAME)
             remove(KEY_HELD_LATEST)
-        }
+        } }
         _state.value = SyncFolderState.Off
     }
 
@@ -180,9 +186,9 @@ class SyncFolder(
     }
 
     /** Notes the phones whose files were just merged, if any. */
-    private fun noteSynced(names: Collection<String>) {
+    private fun noteSynced(folder: String, names: Collection<String>) {
         if (names.isEmpty()) return
-        device.edit {
+        edit(folder) {
             putString(KEY_SYNCED_WITH, names.joinToString(NAME_SEPARATOR))
             putLong(KEY_SYNCED_AT, now())
         }
@@ -240,11 +246,11 @@ class SyncFolder(
                 if (unreadable == null) unreadable = from.orEmpty()
             }
         }
-        noteSynced(merged)
+        noteSynced(folder, merged)
         // A held file that changed or went away is no longer the one the reader was asked about.
         if (!heldPresent) held = null
         val keep = held
-        device.edit {
+        edit(folder) {
             putStringSet(KEY_SEEN, nowSeen)
             putString(KEY_NEWER, newer)
             putString(KEY_UNREADABLE, unreadable)
@@ -272,13 +278,14 @@ class SyncFolder(
 
     private suspend fun settleHeld(take: Boolean) {
         mutex.withLock {
+            val folder = device.getString(KEY_FOLDER, null) ?: return
             val stamp = device.getString(KEY_HELD_STAMP, null) ?: return
             val address = device.getString(KEY_HELD_ADDRESS, null).orEmpty()
             withContext(Dispatchers.IO) {
                 try {
-                    if (take) noteSynced(listOf(mergeFile(target.read(address).use { BackupCodec.read(it) })))
+                    if (take) noteSynced(folder, listOf(mergeFile(target.read(address).use { BackupCodec.read(it) })))
                     val seen = device.getStringSet(KEY_SEEN, null).orEmpty() + stamp
-                    device.edit {
+                    edit(folder) {
                         putStringSet(KEY_SEEN, seen)
                         remove(KEY_HELD_STAMP)
                         remove(KEY_HELD_ADDRESS)
@@ -309,7 +316,7 @@ class SyncFolder(
                 HonmaniLog.w("Honmani.sync", "Writing the sync file failed", e)
                 false
             }
-            device.edit { putBoolean(KEY_FAILED, !worked) }
+            edit(folder) { putBoolean(KEY_FAILED, !worked) }
             _state.value = read()
         }
     }
@@ -324,7 +331,7 @@ class SyncFolder(
         if (device.getString(KEY_FINGERPRINT, null) == fingerprint && target.find(folder, name) != null) return
         val bytes = ByteArrayOutputStream().also { BackupCodec.write(file, it) }.toByteArray()
         target.replaceFile(folder, name, tempName(id)) { it.write(bytes) }
-        device.edit {
+        edit(folder) {
             putString(KEY_FINGERPRINT, fingerprint)
             putLong(KEY_LAST, now())
         }

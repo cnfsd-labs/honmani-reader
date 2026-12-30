@@ -144,6 +144,7 @@ class WatchedFolder(
 class SeenFiles(private val file: File) {
     private var stamps: MutableMap<String, String>? = null
 
+    @Synchronized
     private fun load(): MutableMap<String, String> = stamps ?: run {
         val map = LinkedHashMap<String, String>()
         try {
@@ -161,20 +162,25 @@ class SeenFiles(private val file: File) {
 
     private fun stamp(entry: TreeEntry) = "${entry.size}:${entry.modified}"
 
+    @Synchronized
     fun isUnchanged(entry: TreeEntry): Boolean = load()[entry.id] == stamp(entry)
 
+    @Synchronized
     fun mark(entry: TreeEntry) {
         load()[entry.id] = stamp(entry)
     }
 
+    @Synchronized
     fun size(): Int = load().size
 
+    @Synchronized
     fun clear() {
         stamps = LinkedHashMap()
         file.delete()
     }
 
     /** Writes the list; a failure only means the next scan looks at those files again. */
+    @Synchronized
     fun save() {
         val map = stamps ?: return
         try {

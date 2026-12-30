@@ -106,6 +106,48 @@ for (const viewMode of ['paginated', 'continuous']) {
   }
 }
 
+// A plain text: ttu cuts it into sections of a little over 10,000 characters (EpubPositions.plainTextSections).
+const TXT_LINES = Array.from({ length: 210 }, () => `${'あ'.repeat(99)}。`);
+TXT_LINES[205] = '第二部の猫が鳴いた。';
+const TXT_SECOND = 101 * 99;
+const TXT_TARGET = 205 * 99 - 2 * TXT_SECOND + 4;
+
+for (const viewMode of ['paginated', 'continuous']) {
+  test(`a highlight in a plain text lands on the same text (${viewMode})`, async ({ page }) => {
+    await page.addInitScript({ path: path.join(ASSETS, 'text.js') });
+    await page.addInitScript((viewMode) => {
+      localStorage.setItem('viewMode', viewMode);
+      localStorage.setItem('writingMode', 'vertical-rl');
+      window.__messages = [];
+      window.honmani = {
+        postMessage: (message) => window.__messages.push(JSON.parse(message)),
+        addEventListener: (type, listener) => (window.__listener = listener),
+      };
+    }, viewMode);
+    for (const script of ['ttu-defaults.js', 'library-bridge.js', 'highlights.js']) {
+      await page.addInitScript({ path: path.join(ASSETS, script) });
+    }
+    await page.route('**/honmani-books/*', (route) => route.fulfill({ status: 200, body: Buffer.from(TXT_LINES.join('\n')), contentType: 'application/octet-stream' }));
+    await page.goto(`${server.url}/manage`);
+    const book = await call(page, 'ensure', { ttuId: null, ttuTitle: null, url: '/honmani-books/plain.txt', fileName: 'plain.txt' });
+    const start = 2 * TXT_SECOND + TXT_TARGET;
+    const total = letters(TXT_LINES.join(''));
+    await call(page, 'setBookmark', { ttuId: book.id, characters: start, progress: start / total });
+    await page.goto(`${server.url}/b?id=${book.id}`);
+    await expect(page.locator('div.fixed.inset-0.text-7xl')).toHaveCount(0, { timeout: 10_000 });
+    await page.waitForFunction(() => window.__messages.some((m) => m.type === 'highlights.request'));
+    const sections = [['section-1', 0], ['section-2', TXT_SECOND], ['section-3', 2 * TXT_SECOND]];
+    await page.evaluate(
+      ([sections, total, start, bookId]) =>
+        window.__listener({ data: JSON.stringify({ type: 'highlights', bookId, sections, total, items: [{ id: 7, start, end: start + 2, color: 1 }] }) }),
+      [sections, total, start, book.id],
+    );
+    await expect
+      .poll(() => page.evaluate(() => [...(CSS.highlights.get('honmani-hl-1') ?? [])].map((range) => range.toString())), { timeout: 10_000 })
+      .toEqual(['猫が']);
+  });
+}
+
 // A paragraph that continues onto the next page (and the next): its highlight is one range over all of it.
 const LONG_SENTENCE = 'これは長い文章です。'; // 9 counted characters
 const LONG_PARAGRAPH = LONG_SENTENCE.repeat(400);

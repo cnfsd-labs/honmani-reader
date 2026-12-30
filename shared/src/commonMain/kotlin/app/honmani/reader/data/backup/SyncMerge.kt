@@ -346,10 +346,15 @@ class SyncMerge(
                 progress[id] = WordStep(it.steps, it.reads, it.lookups, it.learned, it.kana)
             }
             // Not by its sentence: the reader may have shortened that on one of the devices.
-            val known = lookups[id].orEmpty().mapTo(HashSet()) { it.lookedUpAt to it.surface }
+            val known = lookups[id].orEmpty().associateBy { it.lookedUpAt to it.surface }
+            val edited = current != null && word.updatedAt > current.updatedAt
             val added = ArrayList<WordLookupEntity>()
             for (lookup in word.lookups) {
-                if ((lookup.lookedUpAt to lookup.surface) in known) continue
+                val here = known[lookup.lookedUpAt to lookup.surface]
+                if (here != null) {
+                    if (edited && lookup.sentence != here.sentence) wordDao.setLookupSentence(here.id, lookup.sentence, lookup.surfaceStart, lookup.surfaceEnd)
+                    continue
+                }
                 if (markers.has(SyncKeys.WORD_LOOKUP, SyncKeys.wordLookup(word.expression, word.reading, lookup.lookedUpAt, lookup.surface))) continue
                 added += WordLookupEntity(
                     wordId = id,
@@ -412,7 +417,10 @@ class SyncMerge(
             starred = word.starred,
             ignored = word.ignored,
             updatedAt = word.updatedAt,
-        )
+        ).let {
+            // Shortened there; a later lookup's sentence is in [counted] already.
+            if (word.lastLookedUpAt != current.lastLookedUpAt) it else it.copy(lastSentence = word.lastSentence, lastSurfaceStart = word.lastSurfaceStart, lastSurfaceEnd = word.lastSurfaceEnd)
+        }
     }
 
     private suspend fun mergeKnownBatches(file: BackupFile, markers: Markers) {

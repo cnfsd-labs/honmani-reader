@@ -1,0 +1,29 @@
+From: Honmani <noreply@honmani.invalid>
+Subject: [PATCH] Keep a plain text's section id in the paginated reader
+
+The paginated reader shows the inner HTML of a section. In an EPUB that holds
+the element with the section's id; a plain text's sections (section-1, ...)
+are those elements themselves, so the page did not tell which one it shows.
+Honmani's highlights and audiobook read-along look for it.
+
+--- a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte
++++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte
+@@ -200,10 +200,17 @@
+ 
+   const sectionReady$ = new Subject<SectionCharacterStatsCalculator>();
+ 
++  /** An EPUB's section holds the element with its id; a plain text's is that element itself. */
++  const withPlainTextId = (id: string | undefined, html: string) =>
++    html && id && /^section-\d+$/.test(id) ? `<div id="${id}">${html}</div>` : html;
++
+   const currentSection$ = sectionIndex$.pipe(
+     map((index) =>
+       index >= 0
+-        ? (activeSectionGetter ? activeSectionGetter(index) : sections[index]?.innerHTML) || ''
++        ? withPlainTextId(
++            activeSectionIds[index],
++            (activeSectionGetter ? activeSectionGetter(index) : sections[index]?.innerHTML) || ''
++          )
+         : ''
+     )
+   );
