@@ -103,12 +103,15 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
             }
         }
         step("highlight text selected with the mouse") {
-            val from = waitFor("the start of a sentence", 10) { page.rectOf("名前") }
-            page.drag(from, waitFor("its end", 10) { page.rectOf("無い") })
-            Thread.sleep(1_500)
-            screenshot("selection")
-            click(COLOUR_X, COLOUR_Y)
-            Thread.sleep(1_000)
+            // A slow machine may lose the drag: nothing is selected then, and Escape would rightly close the book.
+            waitFor("the text highlighted", 45) {
+                page.rectOf("名前")?.let { from -> page.rectOf("無い")?.let { to -> page.drag(from, to) } }
+                Thread.sleep(1_500)
+                screenshot("selection")
+                click(COLOUR_X, COLOUR_Y)
+                Thread.sleep(2_000)
+                page.isHighlighted().takeIf { it }
+            }
             screenshot("highlighted")
             press(KeyEvent.VK_ESCAPE)
             Thread.sleep(700)
@@ -256,6 +259,9 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
                 ReaderPage.find(DEBUG_PORT)
             }
             waitFor("the reader's book list", 30) { page.path().takeIf { it == "/manage" } }
+            // Again: on a slow machine the window was not there yet the first time.
+            // Beside the first click, or Windows may take the two for a double click.
+            click(TITLE_X + 40, TITLE_Y)
             Thread.sleep(1_000)
             screenshot("library")
             page
@@ -265,6 +271,8 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
     private fun openBook(page: ReaderPage) = step("open the book") {
         waitFor("the book open", 60) {
             if (page.path().startsWith("/b")) return@waitFor true
+            click(TITLE_X, TITLE_Y)
+            Thread.sleep(500)
             click(BOOK_X, BOOK_Y)
             // Opening takes a moment; a second click would land in the book.
             repeat(40) {

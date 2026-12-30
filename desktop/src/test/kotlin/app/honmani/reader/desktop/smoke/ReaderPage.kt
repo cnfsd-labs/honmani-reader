@@ -47,6 +47,11 @@ internal class ReaderPage private constructor(url: String) : WebSocket.Listener 
     /** Whether the page marks a looked-up word. */
     fun isMarked(): Boolean = evaluate("CSS.highlights.has('honmani-lookup')").jsonPrimitive.boolean
 
+    /** Whether the page shows a saved highlight, of whatever colour. */
+    fun isHighlighted(): Boolean = evaluate(
+        "[...CSS.highlights].some(([name, ranges]) => /^honmani-hl-\\d+$/.test(name) && ranges.size > 0)",
+    ).jsonPrimitive.boolean
+
     /** The reading place on the screen: how far the text's start has moved out of the window. */
     fun position(): Int = evaluate(
         "(() => { const el = document.querySelector('.book-content-container') || document.querySelector('.book-content');" +
