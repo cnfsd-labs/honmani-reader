@@ -430,7 +430,8 @@ fun MangaViewerScreen(
     DisposableEffect(openedChapter) {
         val toClose = openedChapter
         onDispose {
-            runCatching { toClose?.close() }
+            // Not here: closing waits for a page still being read.
+            if (toClose != null) container.applicationScope.launch(Dispatchers.IO) { runCatching { toClose.close() } }
         }
     }
 
@@ -456,6 +457,10 @@ fun MangaViewerScreen(
         if (barsForPage[0] == currentPageIndex) return@LaunchedEffect
         barsForPage[0] = currentPageIndex
         if (System.currentTimeMillis() - slidAt > SLIDER_SETTLE_MS * 2) hudVisible = false
+    }
+    LaunchedEffect(currentPageIndex, pageCount) {
+        // Read on from there, the pages come in from their start again.
+        if (fromEnd && currentPageIndex < pageCount - 2) backInto = null
     }
     LaunchedEffect(pageCount) {
         if (pageCount > 0 && currentPageIndex >= pageCount) {
@@ -965,7 +970,7 @@ fun MangaViewerScreen(
         val (top, bottom) = if (readingMode == MangaReadingMode.CONTINUOUS_VERTICAL) {
             stripZoom.bandInWindow(lookedUp.pageIndex, box.y, box.bottom)
         } else {
-            activeZoomController.bandInView(box)
+            activeZoomController.bandInView(lookedUp.pageIndex, box)
         } ?: return@remember 0f
         MangaGestureMath.shiftAbovePanel(top, bottom, viewSize.height.toFloat(), panelHeight.toFloat(), shiftTop, shiftGap)
     }
@@ -1099,8 +1104,16 @@ fun MangaViewerScreen(
         onDispose { actions.setVolumePageTurn(null) }
     }
 
-    /** The page the last tap on an edge turned away from; -1: it did not turn one. */
+    /** The page the last tap on an edge turned away from; -1: it did not turn one, [NOWHERE]: there is none on that side. */
     val turnedFrom = remember(zoomControllers) { intArrayOf(-1) }
+    /** Where the slider or a search goes to, and since when: its page opens on the first panel, from whichever side it comes in. */
+    val jumpingTo = remember(zoomControllers) { longArrayOf(-1, 0) }
+    fun startAtFirstPanel(step: Int) {
+        if (!inSteps) return
+        jumpingTo[0] = step.toLong()
+        jumpingTo[1] = System.currentTimeMillis()
+        zoomControllerOf(step).showPanel(0)
+    }
     val edgeRhythm = remember(zoomControllers) { MangaEdgeRhythm() }
 
     /** Back to the page left by the first of two quick taps, zoomed where they were. */
@@ -1127,7 +1140,10 @@ fun MangaViewerScreen(
         // Read in parts, taps on the edge go from one to the next.
         val whole = from >= 0 && zoomControllerOf(from).panels.size < 2
         when (edgeRhythm.tap(System.currentTimeMillis(), at.x, at.y)) {
-            EdgeTap.ZOOM -> if (whole) return zoomLeftPage(from, at)
+            EdgeTap.ZOOM -> when {
+                whole -> return zoomLeftPage(from, at)
+                from == NOWHERE && zoomControllerOf(stepNow()).panels.size < 2 -> return zoomLeftPage(stepNow(), at)
+            }
             EdgeTap.LEAF_ON -> if (whole) {
                 zoomControllerOf(from).reset()
                 turningTo[0] = from.toLong()
@@ -1142,7 +1158,7 @@ fun MangaViewerScreen(
         turnedFrom[0] = -1
         if (panOn(step, direction)) return
         turnPage(direction)
-        if (!cardShown() && stepNow() != step) turnedFrom[0] = step
+        if (!cardShown()) turnedFrom[0] = if (stepNow() != step) step else NOWHERE
     }
 
     fun handleTapZone(at: Offset, spot: PageSpot? = null) {
@@ -1325,8 +1341,10 @@ fun MangaViewerScreen(
                 // Pages beside this one come in on the panel next to it.
                 LaunchedEffect(currentStepIndex, inSteps) {
                     if (!inSteps) return@LaunchedEffect
+                    val aim = if (System.currentTimeMillis() - jumpingTo[1] < JUMP_MS) jumpingTo[0].toInt() else -1
+                    if (currentStepIndex == aim) jumpingTo[0] = -1
                     zoomControllerOf(currentStepIndex + 1).showPanel(0)
-                    zoomControllerOf(currentStepIndex - 1).showPanel(LAST_PANEL)
+                    if (currentStepIndex - 1 != aim) zoomControllerOf(currentStepIndex - 1).showPanel(LAST_PANEL)
                 }
                 // The next pages are ready before they are turned to.
                 LaunchedEffect(pageLoader, visiblePageIndices) {
@@ -1564,7 +1582,26 @@ fun MangaViewerScreen(
                         }
                         SideEffect { stripZoom.contentOf = pageLoader::content }
                         val swipedOn = Modifier.onSwipePastEnd(listState, Offset(0f, -1f), distance = SCROLL_ON, onBefore = { goBack() }, onPast = { goOn() })
-                        ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(swipedOn), edges = edgesTurn && !stripZoom.isZoomed, onEdgeTap = { x, y -> tapStrip(x, y, null) }) { stripModifier ->
+                        val latestTapStrip by rememberUpdatedState { at: Offset -> tapStrip(at.x / viewSize.width.coerceAtLeast(1), at.y / viewSize.height.coerceAtLeast(1), null) }
+                        val latestTurnsBeside by rememberUpdatedState { at: Offset ->
+                            !stripZoom.isZoomed && activeLookup == null &&
+                                MangaViewerState.stripTurn(edgeTaps, at.x / viewSize.width.coerceAtLeast(1), at.y / viewSize.height.coerceAtLeast(1)) != null
+                        }
+                        val latestMotion by rememberUpdatedState(motionEnabled)
+                        // Beside and between the pages: they take the taps on themselves first.
+                        val besidePages = if (drawBoxMode) Modifier else Modifier.pointerInput(stripZoom) {
+                            var turned = false
+                            detectTapGestures(
+                                onPress = { at ->
+                                    val pressed = System.nanoTime()
+                                    turned = latestTurnsBeside(at)
+                                    if (turned && tryAwaitRelease() && (System.nanoTime() - pressed) / 1_000_000 < viewConfiguration.longPressTimeoutMillis) latestTapStrip(at)
+                                },
+                                onDoubleTap = { if (!turned) stripZoom.doubleTap(it, scope, latestMotion) },
+                                onTap = { if (!turned) latestTapStrip(it) },
+                            )
+                        }
+                        ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(besidePages).then(swipedOn), edges = edgesTurn && !stripZoom.isZoomed, onEdgeTap = { x, y -> tapStrip(x, y, null) }) { stripModifier ->
                         LazyColumn(
                             state = listState,
                             userScrollEnabled = !drawBoxMode,
@@ -2025,7 +2062,7 @@ fun MangaViewerScreen(
                                         sliding = true
                                         if (step != (slid ?: currentStepIndex)) {
                                             haptics.perform(Haptic.Tick)
-                                            if (inSteps) zoomControllerOf(step).showPanel(0)
+                                            startAtFirstPanel(step)
                                             navigateStepCallback(step)
                                         }
                                         slid = step
@@ -2211,7 +2248,7 @@ fun MangaViewerScreen(
             pageCount = pageCount,
             onOpen = { page ->
                 showFind = false
-                if (inSteps) zoomControllerOf(page).showPanel(0)
+                startAtFirstPanel(page)
                 navigateStepCallback(MangaViewerState.stepIndexForPage(readingMode, page, pageCount, coverSingle, wide))
             },
             onDismiss = { showFind = false },
@@ -2302,6 +2339,12 @@ private fun Modifier.onPageTurnGesture(mode: MangaReadingMode, edgeTaps: MangaEd
         }
     }
 }
+
+/** In place of a page turned from: the tap found none on that side. */
+private const val NOWHERE = -2
+
+/** How long a jump may take until its page is there. */
+private const val JUMP_MS = 1_000L
 
 /** How much of the window a tap on a strip's edge scrolls: the last lines stay in sight. */
 private const val STRIP_TAP_SHARE = 0.8f

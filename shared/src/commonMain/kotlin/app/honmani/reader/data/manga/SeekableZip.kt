@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.SeekableByteChannel
+import java.nio.charset.CharacterCodingException
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 import java.util.zip.ZipException
@@ -55,8 +56,12 @@ internal class SeekableZip(private val channel: SeekableByteChannel, maxEntries:
             if (next > table.limit()) throw ZipException("Bad central directory entry")
             if (flags and FLAG_ENCRYPTED != 0) throw ZipException("Encrypted entry")
             if (method != STORED && method != DEFLATED) throw ZipException("Unsupported compression $method")
-            // Names only need to be stable and end in the right extension, so UTF-8 will do for all of them.
-            val name = String(table.array(), at + TABLE_ENTRY_BYTES, nameLength, Charsets.UTF_8)
+            // Names only need to be stable, different and end in the right extension: those in Shift_JIS are kept byte by byte.
+            val name = try {
+                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(table.array(), at + TABLE_ENTRY_BYTES, nameLength)).toString()
+            } catch (_: CharacterCodingException) {
+                String(table.array(), at + TABLE_ENTRY_BYTES, nameLength, Charsets.ISO_8859_1)
+            }
             if (!name.endsWith('/')) entries[name] = Entry(name, method, compressedSize, headerOffset)
             table.position(next)
         }

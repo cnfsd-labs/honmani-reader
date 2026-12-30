@@ -55,6 +55,32 @@ class SeekableZipTest {
         }
     }
 
+    /** As Japanese Windows packs them: Shift_JIS, without a word about it. */
+    @Test
+    fun namesInShiftJisAreRead_eachForItself() {
+        val file = File(folder.root, "sjis.cbz")
+        ZipOutputStream(file.outputStream(), charset("windows-31j")).use { zip ->
+            listOf("表紙あ.png" to packed, "表紙い.png" to stored).forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        SeekableZip(channel(file), maxEntries = 10).use { zip ->
+            assertEquals(2, zip.names.size)
+            assertArrayEquals(stored, zip.open(zip.names.last())!!.use { it.readBytes() })
+        }
+        MangaArchive.openArchive(file).use { archive ->
+            assertEquals(2, archive.pageCount)
+            assertArrayEquals(packed, archive.readPageBytes(0))
+            assertArrayEquals(stored, archive.readPageBytes(1))
+        }
+        MangaArchive.openArchive(openStream = { file.inputStream() }).use { archive ->
+            assertEquals(2, archive.pageCount)
+            assertArrayEquals(stored, archive.readPageBytes(1))
+        }
+    }
+
     @Test
     fun refusesWhatIsNotAZipFile() {
         val file = folder.newFile().apply { writeBytes(ByteArray(500)) }

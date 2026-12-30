@@ -14,6 +14,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.channels.SeekableByteChannel
 import java.util.Locale
+import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
@@ -290,8 +291,29 @@ object MangaArchive {
         override fun close() = pdf.close()
     }
 
+    /** Japanese Windows writes the names in Shift_JIS without saying so, which Java refuses as broken UTF-8. Only their order and ending count here. */
+    private val ANY_NAMES = Charsets.ISO_8859_1
+
+    private fun openZip(file: File): ZipFile {
+        try {
+            val zip = ZipFile(file)
+            try {
+                // Android reads the names only now.
+                zip.entries().asSequence().take(MAX_ZIP_ENTRIES).forEach { it.name }
+                return zip
+            } catch (e: Exception) {
+                zip.close()
+                throw e
+            }
+        } catch (_: ZipException) {
+            return ZipFile(file, ANY_NAMES)
+        } catch (_: IllegalArgumentException) {
+            return ZipFile(file, ANY_NAMES)
+        }
+    }
+
     private class LocalZipChapterSource(file: File) : MangaChapterSource {
-        private val zip = ZipFile(file)
+        private val zip = openZip(file)
         private val comicInfoEntryName: String?
         override val pages: List<MangaPageRef>
 
@@ -376,11 +398,28 @@ object MangaArchive {
         private val comicInfoEntryName: String?
         override val pages: List<MangaPageRef>
 
+        private var names = Charsets.UTF_8
+
         init {
+            val (images, info) = try {
+                list()
+            } catch (_: ZipException) {
+                names = ANY_NAMES
+                list()
+            } catch (_: IllegalArgumentException) {
+                names = ANY_NAMES
+                list()
+            }
+            comicInfoEntryName = info
+            pages = images.mapIndexed { idx, name -> MangaPageRef(index = idx, name = name, entryId = name) }
+        }
+
+        /** The pictures in order, and the ComicInfo file. */
+        private fun list(): Pair<List<String>, String?> {
             val imageNames = ArrayList<String>()
             var comicInfo: String? = null
             openStream()?.use { raw ->
-                ZipInputStream(raw).use { zis ->
+                ZipInputStream(raw, names).use { zis ->
                     var count = 0
                     while (true) {
                         if (++count > MAX_ZIP_ENTRIES) {
@@ -402,10 +441,7 @@ object MangaArchive {
                 }
             }
             imageNames.sortWith(NaturalOrderComparator)
-            comicInfoEntryName = comicInfo
-            pages = imageNames.mapIndexed { idx, name ->
-                MangaPageRef(index = idx, name = name, entryId = name)
-            }
+            return imageNames to comicInfo
         }
 
         override fun readComicInfo(): ComicInfo? {
@@ -427,7 +463,7 @@ object MangaArchive {
         private fun readEntryBytes(targetName: String, limit: Int): ByteArray? {
             val raw = openStream() ?: return null
             return raw.use { stream ->
-                ZipInputStream(stream).use { zis ->
+                ZipInputStream(stream, names).use { zis ->
                     var entry = zis.nextEntry
                     var count = 0
                     while (entry != null) {

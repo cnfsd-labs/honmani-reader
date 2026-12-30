@@ -180,7 +180,7 @@ class MangaLibraryStore(
     }
 
     /** Registers a watched folder (reusing an existing record if [treeHandle] matches). */
-    fun addWatchedFolder(treeHandle: String, displayName: String): MangaWatchedFolder = synchronized(lock) {
+    fun addWatchedFolder(treeHandle: String, displayName: String): MangaWatchedFolder = changing {
         watchedFoldersMap.values.firstOrNull { it.treeHandle == treeHandle }?.let { return it }
         val id = watchedFolderIdOf(treeHandle)
         val folder = MangaWatchedFolder(
@@ -190,7 +190,7 @@ class MangaLibraryStore(
             addedAt = now(),
         )
         watchedFoldersMap[id] = folder
-        persistAndPublishLocked()
+        publishLocked()
         folder
     }
 
@@ -199,7 +199,7 @@ class MangaLibraryStore(
      * while permanently preserving all reading progress.
      */
     fun removeWatchedFolder(folderId: String) {
-        synchronized(lock) {
+        changing {
             if (watchedFoldersMap.remove(folderId) == null) return
             for ((key, chapter) in chaptersMap.entries.toList()) {
                 if (chapter.watchedFolderId == folderId && chapter.isDownloaded) {
@@ -211,7 +211,7 @@ class MangaLibraryStore(
                     ocrCache?.purgeChapter(chapter.seriesId, chapter.canonicalChapterKey)
                 }
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
@@ -348,7 +348,7 @@ class MangaLibraryStore(
         for (sid in touchedSeriesIds) {
             recomputeSeriesStatsLocked(sid)
         }
-        persistAndPublishLocked()
+        publishLocked()
     }
 
     /** Registers a manually imported standalone `.cbz` file from `<dataDir>/manga-imports/`. */
@@ -358,52 +358,59 @@ class MangaLibraryStore(
         cbzFile: File,
         comicInfo: ComicInfo? = null,
         pageCount: Int = 0,
-    ): MangaChapter = synchronized(lock) {
-        val ts = now()
-        val effectiveSeriesTitle = comicInfo?.series?.takeIf { it.isNotBlank() } ?: seriesTitle
-        val existingSeries = findSeriesLocked(effectiveSeriesTitle, listOf(seriesTitle))
-        val seriesId = existingSeries?.seriesId ?: MangaSeriesId.of(effectiveSeriesTitle)
+    ): MangaChapter {
+        var replaced: String? = null
+        val added = changing {
+            val ts = now()
+            val effectiveSeriesTitle = comicInfo?.series?.takeIf { it.isNotBlank() } ?: seriesTitle
+            val existingSeries = findSeriesLocked(effectiveSeriesTitle, listOf(seriesTitle))
+            val seriesId = existingSeries?.seriesId ?: MangaSeriesId.of(effectiveSeriesTitle)
 
-        seriesMap[seriesId] = (existingSeries ?: MangaSeries(
-            seriesId = seriesId,
-            title = effectiveSeriesTitle,
-        )).copy(
-            altTitles = mergeAltTitles(
-                title = existingSeries?.title ?: effectiveSeriesTitle,
-                existing = existingSeries?.altTitles.orEmpty(),
-                incoming = listOf(seriesTitle),
-            ),
-            addedAt = existingSeries?.addedAt?.takeIf { it > 0L } ?: ts,
-            updatedAt = maxOf(existingSeries?.updatedAt ?: 0L, ts),
-        )
+            seriesMap[seriesId] = (existingSeries ?: MangaSeries(
+                seriesId = seriesId,
+                title = effectiveSeriesTitle,
+            )).copy(
+                altTitles = mergeAltTitles(
+                    title = existingSeries?.title ?: effectiveSeriesTitle,
+                    existing = existingSeries?.altTitles.orEmpty(),
+                    incoming = listOf(seriesTitle),
+                ),
+                addedAt = existingSeries?.addedAt?.takeIf { it > 0L } ?: ts,
+                updatedAt = maxOf(existingSeries?.updatedAt ?: 0L, ts),
+            )
 
-        val chapterNum = MangaChapterKeys.parseChapterNumber(chapterTitle, comicInfo?.number)
-        val canonicalKey = MangaChapterKeys.canonicalKey(chapterTitle, chapterNum)
-        val key = seriesId to canonicalKey
-        val existing = chaptersMap[key]
-        val otherFile = existing?.fileHandle != cbzFile.absolutePath
-        // The text read from the file before belongs to other pages.
-        if (existing != null && (otherFile || existing.pageCount != pageCount)) ocrCache?.purgeChapter(seriesId, canonicalKey)
-        val chapter = (existing ?: MangaChapter(
-            seriesId = seriesId,
-            canonicalChapterKey = canonicalKey,
-            title = comicInfo?.title?.takeIf { it.isNotBlank() } ?: chapterTitle,
-            chapterNumber = chapterNum,
-            volume = comicInfo?.volume?.trim()?.ifEmpty { null } ?: MangaChapterKeys.volumeOf(chapterTitle),
-        )).copy(
-            isDownloaded = true,
-            fileHandle = cbzFile.absolutePath,
-            mokuroHandle = existing?.mokuroHandle?.takeUnless { otherFile },
-            isArchive = true,
-            watchedFolderId = STANDALONE_FOLDER_ID,
-            pageCount = if (pageCount > 0) pageCount else (existing?.pageCount ?: 0),
-            addedAt = ts,
-            updatedAt = maxOf(existing?.updatedAt ?: 0L, ts),
-        )
-        chaptersMap[key] = chapter
-        recomputeSeriesStatsLocked(seriesId)
-        persistAndPublishLocked()
-        chapter
+            val chapterNum = MangaChapterKeys.parseChapterNumber(chapterTitle, comicInfo?.number)
+            val canonicalKey = MangaChapterKeys.canonicalKey(chapterTitle, chapterNum)
+            val key = seriesId to canonicalKey
+            val existing = chaptersMap[key]
+            val otherFile = existing?.fileHandle != cbzFile.absolutePath
+            if (existing != null && existing.isOwnFile && otherFile) replaced = existing.fileHandle
+            // The text read from the file before belongs to other pages.
+            if (existing != null && (otherFile || existing.pageCount != pageCount)) ocrCache?.purgeChapter(seriesId, canonicalKey)
+            val chapter = (existing ?: MangaChapter(
+                seriesId = seriesId,
+                canonicalChapterKey = canonicalKey,
+                title = comicInfo?.title?.takeIf { it.isNotBlank() } ?: chapterTitle,
+                chapterNumber = chapterNum,
+                volume = comicInfo?.volume?.trim()?.ifEmpty { null } ?: MangaChapterKeys.volumeOf(chapterTitle),
+            )).copy(
+                isDownloaded = true,
+                fileHandle = cbzFile.absolutePath,
+                mokuroHandle = existing?.mokuroHandle?.takeUnless { otherFile },
+                isArchive = true,
+                watchedFolderId = STANDALONE_FOLDER_ID,
+                pageCount = if (pageCount > 0) pageCount else (existing?.pageCount ?: 0),
+                addedAt = ts,
+                updatedAt = maxOf(existing?.updatedAt ?: 0L, ts),
+            )
+            chaptersMap[key] = chapter
+            recomputeSeriesStatsLocked(seriesId)
+            publishLocked()
+            chapter
+        }
+        // The app's own copy that this one takes the place of.
+        replaced?.let { File(it).delete() }
+        return added
     }
 
     /** Records page reading progress for a chapter, optionally marking it [MangaReadStatus.COMPLETED]. */
@@ -449,20 +456,20 @@ class MangaLibraryStore(
         lastPage: Int? = null,
         pageCount: Int? = null,
     ) {
-        synchronized(lock) {
+        changing {
             markLocked(seriesId, canonicalChapterKey, status, lastPage, pageCount)
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** Sets several chapters read or unread at once. */
     fun markChapters(seriesId: String, canonicalChapterKeys: Collection<String>, status: MangaReadStatus) {
-        synchronized(lock) {
+        changing {
             for (key in canonicalChapterKeys) {
                 // One already so keeps the time it was read at.
                 if (chaptersMap[seriesId to key]?.status != status) markLocked(seriesId, key, status, null, null)
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
@@ -470,20 +477,20 @@ class MangaLibraryStore(
      * Sets whole series read or unread: read are the chapters on this device, unread is everything known. The result
      * is what they were before, for [restoreMarks].
      */
-    fun markSeries(seriesIds: Collection<String>, status: MangaReadStatus): MangaLibrarySnapshot = synchronized(lock) {
+    fun markSeries(seriesIds: Collection<String>, status: MangaReadStatus): MangaLibrarySnapshot = changing {
         val series = seriesIds.mapNotNull { seriesMap[it] }
         val wanted = series.mapTo(HashSet()) { it.seriesId }
         val chapters = chaptersMap.values.filter {
             it.seriesId in wanted && it.status != status && (it.isDownloaded || status == MangaReadStatus.UNREAD)
         }
         for (chapter in chapters) markLocked(chapter.seriesId, chapter.canonicalChapterKey, status, null, null)
-        persistAndPublishLocked()
+        publishLocked()
         MangaLibrarySnapshot(series = series, chapters = chapters)
     }
 
     /** Takes [markSeries] back; what changed about the chapters otherwise stays. */
     fun restoreMarks(before: MangaLibrarySnapshot) {
-        synchronized(lock) {
+        changing {
             val ts = now()
             for (old in before.chapters) {
                 val key = old.seriesId to old.canonicalChapterKey
@@ -496,25 +503,25 @@ class MangaLibraryStore(
                     seriesMap[old.seriesId] = it.copy(highestChapterRead = old.highestChapterRead, lastReadAt = old.lastReadAt)
                 }
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** Puts several series on the shelves [added] and takes them off [removed]; their other ones stay. */
     fun changeCategories(seriesIds: Collection<String>, added: List<String>, removed: List<String>) {
-        synchronized(lock) {
+        changing {
             for (id in seriesIds) {
                 val existing = seriesMap[id] ?: continue
                 val chosen = cleanCategories(existing.categories.orEmpty() - removed.toSet() + added)
                 if (existing.categories.orEmpty() != chosen) seriesMap[id] = existing.copy(categories = chosen, updatedAt = now())
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** Deletes the files of those chapters the app holds itself ([isOwnFile]); what was read is kept. */
     fun deleteFiles(seriesId: String, canonicalChapterKeys: Collection<String>) {
-        val files = synchronized(lock) {
+        val files = changing {
             canonicalChapterKeys.mapNotNull { chapterKey ->
                 val key = seriesId to chapterKey
                 val chapter = chaptersMap[key]?.takeIf { it.isOwnFile } ?: return@mapNotNull null
@@ -523,7 +530,7 @@ class MangaLibraryStore(
                 chapter.fileHandle
             }.also {
                 recomputeSeriesStatsLocked(seriesId)
-                persistAndPublishLocked()
+                publishLocked()
             }
         }
         files.forEach { File(it).delete() }
@@ -531,13 +538,13 @@ class MangaLibraryStore(
 
     /** Puts a bookmark on chapters, or takes it off. */
     fun setBookmarked(seriesId: String, canonicalChapterKeys: Collection<String>, bookmarked: Boolean) {
-        synchronized(lock) {
+        changing {
             for (chapterKey in canonicalChapterKeys) {
                 val key = seriesId to chapterKey
                 val existing = chaptersMap[key] ?: continue
                 if (existing.bookmarked != bookmarked) chaptersMap[key] = existing.copy(bookmarked = bookmarked, updatedAt = now())
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
@@ -564,19 +571,19 @@ class MangaLibraryStore(
 
     /** Shows the picture at [path] for the series; one [isChosenCover] tells is kept by later scans. */
     fun setCover(seriesId: String, path: String?) {
-        synchronized(lock) {
+        changing {
             val existing = seriesMap[seriesId] ?: return
             seriesMap[seriesId] = existing.copy(coverThumbPath = path)
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** Back to the cover from the folder or the first page, whatever is found online. */
     fun resetCover(seriesId: String) {
-        synchronized(lock) {
+        changing {
             val existing = seriesMap[seriesId] ?: return
             seriesMap[seriesId] = existing.copy(coverThumbPath = null, onlineCoverAt = NEVER_ONLINE)
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
@@ -592,82 +599,82 @@ class MangaLibraryStore(
 
     /** A cover was looked for online; [path] is null if there is none. One the reader picked meanwhile stays. */
     fun setOnlineCover(seriesId: String, path: String?, at: Long) {
-        synchronized(lock) {
+        changing {
             val existing = seriesMap[seriesId] ?: return
             if (existing.onlineCoverAt == NEVER_ONLINE) return
             val keep = path == null || existing.hasOwnCover || existing.coverThumbPath?.let(::isChosenCover) == true
             seriesMap[seriesId] = existing.copy(coverThumbPath = if (keep) existing.coverThumbPath else path, onlineCoverAt = at)
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     fun forgetOnlineCovers() {
-        synchronized(lock) {
+        changing {
             for (series in seriesMap.values.toList()) {
                 seriesMap[series.seriesId] = series.copy(
                     coverThumbPath = series.coverThumbPath?.takeUnless(::isOnlineCover),
                     onlineCoverAt = 0L,
                 )
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     fun setPairedFromCover(seriesId: String, paired: Boolean) {
-        synchronized(lock) {
+        changing {
             val series = seriesMap[seriesId] ?: return
             if (series.pairedFromCover == paired) return
             seriesMap[seriesId] = series.copy(pairedFromCover = paired)
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** What this series has of its own instead of the settings for all manga; null: nothing. */
     fun setOwnLook(seriesId: String, rotation: MangaRotation?, cropMargins: Boolean?, panelByPanel: Boolean?) {
-        synchronized(lock) {
+        changing {
             val series = seriesMap[seriesId] ?: return
             if (series.rotation == rotation && series.cropMargins == cropMargins && series.panelByPanel == panelByPanel) return
             seriesMap[seriesId] = series.copy(rotation = rotation, cropMargins = cropMargins, panelByPanel = panelByPanel)
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** Updates the per-series viewer reading mode. */
     fun setReadingMode(seriesId: String, mode: MangaReadingMode) {
-        synchronized(lock) {
+        changing {
             val existing = seriesMap[seriesId] ?: return
             if (existing.readingMode == mode) return
             seriesMap[seriesId] = existing.copy(readingMode = mode, updatedAt = now())
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** Puts the series on the reader's own shelves [categories], and on no others. */
     fun setCategories(seriesId: String, categories: List<String>) {
-        synchronized(lock) {
+        changing {
             val existing = seriesMap[seriesId] ?: return
             val chosen = cleanCategories(categories)
             if (existing.categories == chosen) return
             seriesMap[seriesId] = existing.copy(categories = chosen, updatedAt = now())
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** Gives the shelf [from] another name, everywhere; an empty [to] takes the shelf away, never the manga on it. */
     fun renameCategory(from: String, to: String) {
-        synchronized(lock) {
+        changing {
             val ts = now()
             for (series in seriesMap.values.toList()) {
                 val own = series.categories ?: continue
                 if (from in own) seriesMap[series.seriesId] = series.copy(categories = cleanCategories(own.map { if (it == from) to else it }), updatedAt = ts)
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
     /** The shelves series had in Mihon, by series id, for those on which nothing was chosen here. */
     fun adoptCategories(categories: Map<String, List<String>>) {
-        synchronized(lock) {
+        changing {
             var changed = false
             for ((seriesId, names) in categories) {
                 val series = seriesMap[seriesId] ?: continue
@@ -676,7 +683,7 @@ class MangaLibraryStore(
                 seriesMap[seriesId] = series.copy(categories = clean, updatedAt = now())
                 changed = true
             }
-            if (changed) persistAndPublishLocked()
+            if (changed) publishLocked()
         }
     }
 
@@ -684,7 +691,7 @@ class MangaLibraryStore(
         names.map { it.trim().take(MAX_CATEGORY_LENGTH) }.filter { it.isNotEmpty() }.distinct()
 
     /** Applies a batch of ahead-only updates produced by [TachibkSync] in one atomic persistence write. */
-    internal fun applyTachibkUpdates(updates: List<TachibkChapterUpdate>): Int = synchronized(lock) {
+    internal fun applyTachibkUpdates(updates: List<TachibkChapterUpdate>): Int = changing {
         if (updates.isEmpty()) return 0
         val ts = now()
         var applied = 0
@@ -754,7 +761,7 @@ class MangaLibraryStore(
             for (sid in touchedSeries) {
                 recomputeSeriesStatsLocked(sid)
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
         applied
     }
@@ -885,7 +892,7 @@ class MangaLibraryStore(
     fun mergeProgress(
         incoming: List<BackupMangaSeries>,
         maxTimestampMs: Long? = null,
-    ): Unit = synchronized(lock) {
+    ): Unit = changing {
         if (incoming.isEmpty()) return
         fun clamp(ts: Long): Long = if (maxTimestampMs != null) minOf(ts, maxTimestampMs) else ts
         var changed = false
@@ -996,7 +1003,7 @@ class MangaLibraryStore(
             for (sid in touchedSeries) {
                 recomputeSeriesStatsLocked(sid)
             }
-            persistAndPublishLocked()
+            publishLocked()
         }
     }
 
@@ -1045,8 +1052,14 @@ class MangaLibraryStore(
         chapters = chaptersMap.values.toList(),
     )
 
-    private fun persistAndPublishLocked() {
+    private fun publishLocked() {
         _state.value = snapshotLocked()
+    }
+
+    /** [change] under the lock, then the file outside of it: the screens wait for the lock when they read. */
+    private inline fun <T> changing(change: () -> T): T = try {
+        synchronized(lock) { change() }
+    } finally {
         save()
     }
 

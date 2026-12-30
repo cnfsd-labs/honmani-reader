@@ -310,10 +310,11 @@ internal class MangaZoomController {
         return true
     }
 
-    /** From where to where [box] of the page reaches in the view, top to bottom; null before the page is there. */
-    fun bandInView(box: MangaBox): Pair<Float, Float>? {
-        if (primaryBaseRect.isEmpty) return null
-        val rect = MangaGestureMath.boxToViewportRectInRect(box, primaryBaseRect, scale, panOffset, containerSize)
+    /** From where to where [box] of the page [pageIndex] reaches in the view, top to bottom; null before the page is there. */
+    fun bandInView(pageIndex: Int, box: MangaBox): Pair<Float, Float>? {
+        val base = pageRects[pageIndex]?.takeUnless { it.isEmpty } ?: primaryBaseRect
+        if (base.isEmpty) return null
+        val rect = MangaGestureMath.boxToViewportRectInRect(box, base, scale, panOffset, containerSize)
         return rect.top to rect.bottom
     }
 

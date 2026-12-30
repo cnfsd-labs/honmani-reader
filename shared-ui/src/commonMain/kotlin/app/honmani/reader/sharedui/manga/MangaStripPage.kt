@@ -120,6 +120,7 @@ internal fun ContinuousVerticalPageItem(
     val haptics = rememberHaptics()
     val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
     val latestOnTap by rememberUpdatedState(onTap)
+    val latestOnRegionSelected by rememberUpdatedState(onRegionSelected)
     val latestTurnsAt by rememberUpdatedState(turnsAt)
     val latestEdgesOverText by rememberUpdatedState(edgesOverText)
     val latestOnHoldPage by rememberUpdatedState(onHoldPage)
@@ -170,7 +171,7 @@ internal fun ContinuousVerticalPageItem(
             containerSize = boxSize,
         )
         if (box.width >= 0.015f && box.height >= 0.015f) {
-            onRegionSelected(pageIndex, box)
+            latestOnRegionSelected(pageIndex, box)
         }
     }
 

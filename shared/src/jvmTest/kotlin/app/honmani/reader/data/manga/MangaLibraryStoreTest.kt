@@ -113,6 +113,21 @@ class MangaLibraryStoreTest {
     }
 
     @Test
+    fun anotherFileForAChapterTheAppHolds_takesThePlaceOfTheOldOne() {
+        val dir = tempFolder.newFolder("again")
+        val store = MangaLibraryStore(dir)
+        val first = java.io.File(dir, "first.cbz").apply { writeText("x") }
+        val second = java.io.File(dir, "second.cbz").apply { writeText("y") }
+        store.registerStandaloneImport("Yotsuba", "Chapter 1", first, pageCount = 9)
+        store.registerStandaloneImport("Yotsuba", "Chapter 1", first, pageCount = 9)
+        assertTrue(first.exists())
+        store.registerStandaloneImport("Yotsuba", "Chapter 1", second, pageCount = 9)
+        assertFalse(first.exists())
+        assertTrue(second.exists())
+        assertEquals(second.absolutePath, MangaLibraryStore(dir).chapterOf(MangaSeriesId.of("Yotsuba"), "ch:1")!!.fileHandle)
+    }
+
+    @Test
     fun theTextOfAnotherFile_isNotKeptForAChapterOfTheSameName() {
         val dir = tempFolder.newFolder("text")
         val cache = MangaOcrCache(dir)

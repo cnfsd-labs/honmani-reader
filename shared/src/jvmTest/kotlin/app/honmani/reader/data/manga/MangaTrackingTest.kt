@@ -85,6 +85,18 @@ class MangaTrackingTest {
     }
 
     @Test
+    fun aSeriesTheListCallsFinishedStaysSo_thoughAVolumeIsNewToIt() = runBlocking {
+        val tracking = tracking()
+        tracking.signIn("good").join()
+        list[1] = TrackerEntry("COMPLETED", MangaMark(12, 0), null, null)
+        store.registerStandaloneImport("よつばと！", "Vol. 2", folder.newFile(), ComicInfo(volume = "2")).let {
+            store.recordProgress(it.seriesId, it.canonicalChapterKey, 9, 10, completed = true)
+        }
+        tracking.sendWhatIsNew()
+        assertEquals(listOf("1 12/2 COMPLETED"), saved)
+    }
+
+    @Test
     fun withoutAConnectionItIsSentLater() = runBlocking {
         val tracking = tracking()
         tracking.signIn("good").join()

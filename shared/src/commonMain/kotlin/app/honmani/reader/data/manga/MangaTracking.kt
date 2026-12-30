@@ -127,6 +127,7 @@ class MangaTracking(
     }
 
     /** Forgets the account and which series goes where; the list on AniList stays as it is. */
+    @Synchronized
     fun signOut() {
         preferences.edit {
             remove(KEY_TOKEN)
@@ -196,13 +197,15 @@ class MangaTracking(
         val entry = asking { tracker.entry(token, link.id) }
         val known = MangaMark(entry.chapters?.let(mark.chapter::coerceAtMost) ?: mark.chapter, entry.volumes?.let(mark.volume::coerceAtMost) ?: mark.volume)
         if (!known.isAheadOf(entry.mark)) return
-        val finished = (entry.chapters != null && known.chapter >= entry.chapters) || (entry.volumes != null && known.volume >= entry.volumes)
+        val furthest = known.furthest(entry.mark)
+        val finished = (entry.chapters != null && furthest.chapter >= entry.chapters) || (entry.volumes != null && furthest.volume >= entry.volumes)
         val status = when {
-            finished -> "COMPLETED"
+            // One the reader called finished stays so, though a volume is new to the list.
+            finished || entry.status == "COMPLETED" -> "COMPLETED"
             entry.status == "REPEATING" -> "REPEATING"
             else -> "CURRENT"
         }
-        asking { tracker.save(token, link.id, known.furthest(entry.mark), status) }
+        asking { tracker.save(token, link.id, furthest, status) }
     }
 
     private suspend fun <T> asking(request: suspend () -> T): T {
