@@ -52,8 +52,9 @@
     if (!(pitch > 0) || room < pitch) return setRule('');
     const text = Math.floor((room + 0.5) / pitch) * pitch;
     const right = REACH + (width - text) / 2;
-    // The left keeps only its margin: with some fonts a line with furigana is wider, and the last one must still fit.
-    const left = REACH + margin;
+    // The left keeps only its margin, and lends what the box reaches out: the first line of a page is wider with
+    // furigana, and the last one must still fit. Never half a line: another one would slip in.
+    const left = margin + Math.max(0, REACH - Math.max(0, pitch / 2 - 1));
     setRule(`${ROOT} {
       --book-content-image-max-width: ${text}px !important;
       width: ${width + 2 * REACH}px !important; max-width: none !important; box-sizing: border-box !important;

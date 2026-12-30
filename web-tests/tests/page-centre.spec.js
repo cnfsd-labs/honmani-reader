@@ -72,6 +72,23 @@ for (const fontSize of ['22', '28', '31', '40']) {
   });
 }
 
+for (const width of [360, 411]) {
+  for (const fontSize of ['14', '22', '28', '31', '40']) {
+    test(`furigana in the first line costs no line: ${fontSize} px on ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      // One paragraph with furigana everywhere, so every page begins with some.
+      await openBook(page, { fontSize }, [RUBY.repeat(200)]);
+      for (let turn = 0; turn < 3; turn++) {
+        const { left, right } = await sides(page);
+        // Its first line makes room for the furigana, a few pixels; a missing line would be far more.
+        expect(Math.abs(left - right), `${left} and ${right}`).toBeLessThan(Number(fontSize) / 2);
+        await page.keyboard.press('PageDown');
+        await page.waitForTimeout(300);
+      }
+    });
+  }
+}
+
 test('a chosen margin is kept, and shared evenly', async ({ page }) => {
   await openBook(page, { fontSize: '28', firstDimensionMargin: '30' }, Array.from({ length: 20 }, () => LONG));
   const { left, right } = await sides(page);
