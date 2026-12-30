@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.ic_not_started
 import app.honmani.reader.sharedui.resources.library_book_not_selected
 import app.honmani.reader.sharedui.resources.library_book_selected
 import app.honmani.reader.sharedui.resources.library_filter_finished
@@ -44,6 +45,7 @@ import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.reader.BookPlace
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The shelf as a list: one column on a phone, more where long titles still fit. */
@@ -127,7 +129,15 @@ internal fun ShelfRow(
             }
         }
         if (difficulty != null) DifficultyBadge(difficulty, skill = skill)
-        if (selected || finished) {
+        if (selecting && !selected) {
+            // An empty circle to fill, whether finished or not: a finished one's tick would look chosen.
+            Icon(
+                painterResource(Res.drawable.ic_not_started),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        } else if (selected || finished) {
             Icon(
                 Icons.Filled.CheckCircle,
                 contentDescription = if (finished && !selected) stringResource(Res.string.library_filter_finished) else null,

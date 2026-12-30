@@ -153,6 +153,8 @@ class AozoraViewModel(
             )
         }
         if (stale) filter(0)
+        // Takes seconds for all of them: before the first search in Latin letters, not during it.
+        viewModelScope.launch(worker) { AozoraSearch.prepare(list.works) }
     }
 
     fun setQuery(query: String) {

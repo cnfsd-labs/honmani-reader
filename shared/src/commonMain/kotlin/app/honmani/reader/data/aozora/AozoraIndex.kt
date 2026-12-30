@@ -160,6 +160,9 @@ enum class AozoraSort {
 
 /** Search in the work list. */
 object AozoraSearch {
+    /** Works out what a search in Latin letters compares with, ahead of the first one. */
+    fun prepare(works: List<AozoraWork>) = works.forEach { it.romajiKey }
+
     /** Case, white space, wide letters (ＡＢＣ) and the hiragana/katakana difference do not matter. */
     fun normalize(text: String): String =
         JapaneseText.toHiragana(text).filterNot { it.isWhitespace() }.map { if (it in '！'..'～') it - ('！' - '!') else it }

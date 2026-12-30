@@ -913,12 +913,20 @@ private fun SeriesSelectionBar(
             .padding(horizontal = 4.dp),
     ) {
         BarButton(Res.string.action_clear_selection, rememberVectorPainter(Icons.Filled.Close), onClear)
+        val label = pluralStringResource(Res.plurals.library_selected, count, count)
+        // Only the number where the words don't fit, as over the books.
+        var compact by remember(label) { mutableStateOf(false) }
         Text(
-            pluralStringResource(Res.plurals.library_selected, count, count),
+            if (compact) count.toString() else label,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            onTextLayout = { if (!compact && it.hasVisualOverflow) compact = true },
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            },
         )
         BarButton(Res.string.manga_select_all_shown, painterResource(Res.drawable.ic_select_all), onSelectAll, enabled = !allSelected)
         BarButton(Res.string.manga_categories, painterResource(Res.drawable.ic_folder), onCategories)

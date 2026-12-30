@@ -2951,6 +2951,10 @@
     <string name="manga_about_less">Less</string>
     <string name="manga_bubble_frames">Frames around speech bubbles</string>
     <!-- The viewer's sheet for how pages look and turn -->
+    <string name="manga_read_again">Read again</string>
+    <string name="manga_display_section_all">For all manga</string>
+    <string name="manga_display_section_one">Only for this manga</string>
+    <string name="manga_display_section_pages">Pages, for all manga</string>
     <string name="manga_display">Brightness and display</string>
     <string name="manga_display_title">Manga pages</string>
     <string name="manga_display_as_drawn">As drawn</string>

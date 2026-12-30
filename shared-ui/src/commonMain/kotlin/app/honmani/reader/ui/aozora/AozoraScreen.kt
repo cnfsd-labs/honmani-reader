@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -339,7 +340,16 @@ private fun Browser(
             modifier = Modifier.fillMaxWidth().padding(32.dp),
         )
     } else {
-        LazyColumn(Modifier.fillMaxSize()) {
+        val list = rememberLazyListState()
+        // Other works than before start at the top; the list would hold on to the work it showed first, above it the best hits unseen.
+        var listed by remember { mutableStateOf(state.results) }
+        LaunchedEffect(state.results) {
+            if (listed !== state.results) {
+                listed = state.results
+                list.scrollToItem(0)
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
             items(state.results, key = { it.id }) { work ->
                 ListItem(
                     headlineContent = { Text(work.title, style = LocalTextStyle.current.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis) },

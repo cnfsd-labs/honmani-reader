@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,9 @@ import app.honmani.reader.data.manga.MangaBackground
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaEdgeTaps
 import app.honmani.reader.data.manga.MangaStripRoom
+import app.honmani.reader.sharedui.resources.manga_display_section_all
+import app.honmani.reader.sharedui.resources.manga_display_section_one
+import app.honmani.reader.sharedui.resources.manga_display_section_pages
 import app.honmani.reader.sharedui.resources.manga_straight_on_details
 import app.honmani.reader.sharedui.resources.manga_straight_on
 import app.honmani.reader.sharedui.resources.manga_taps_bands
@@ -194,37 +199,29 @@ fun MangaDisplaySheet(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
+            if (series != null) Section(Res.string.manga_display_section_all)
             LookSlider(Res.string.manga_display_dim, look.dim) { settings.setLook(look.copy(dim = it)) }
             LookSlider(Res.string.manga_display_warm, look.warm) { settings.setLook(look.copy(warm = it)) }
             SettingsSwitchRow(Res.string.manga_display_invert, look.inverted, { settings.setLook(look.copy(inverted = it)) }, colors = colors)
             SettingsSwitchRow(Res.string.manga_display_grey, look.grey, { settings.setLook(look.copy(grey = it)) }, colors = colors)
+            if (series != null) Section(Res.string.manga_display_section_one)
             // One page at a time: two pages side by side or a strip have no panel to stay on.
-            if (series == null || series.readingMode != MangaReadingMode.DOUBLE_SPREAD && series.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
+            val onePage = series == null || series.readingMode != MangaReadingMode.DOUBLE_SPREAD && series.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL
+            if (onePage) {
                 SettingsSwitchRow(
                     Res.string.manga_panels, panels, { setLook(byPanel = it) },
                     summary = Res.string.manga_panels_details, colors = colors,
                 )
-                if (panels) {
-                    SettingsSwitchRow(
-                        Res.string.manga_panels_whole_first, wholePageFirst, settings::setWholePageFirst,
-                        summary = Res.string.manga_panels_whole_first_details, colors = colors,
-                    )
-                }
-            }
-            if (series?.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
-                ChoiceRow(Res.string.manga_page_fit, MangaPageFit.entries, pageFit, ::pageFitName, settings::setPageFit)
-                if (pageFit != MangaPageFit.WHOLE) {
-                    Text(
-                        stringResource(Res.string.manga_page_fit_details),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-                ChoiceRow(Res.string.manga_wide_pages, MangaWidePages.entries, widePages, ::widePagesName, settings::setWidePages)
             }
             if (!actions.isDesktop) ChoiceRow(Res.string.manga_display_rotation, MangaRotation.entries, rotation, ::rotationName, { setLook(rotation = it) })
             SettingsSwitchRow(Res.string.manga_crop_margins, cropMargins, { setLook(crop = it) }, colors = colors)
+            if (series?.readingMode == MangaReadingMode.DOUBLE_SPREAD || pairSideways && series?.readingMode == MangaReadingMode.RTL_PAGED) {
+                SettingsSwitchRow(
+                    Res.string.manga_display_pair_shift, series.pairedFromCover,
+                    { on -> container.applicationScope.launch(Dispatchers.IO) { container.mangaLibraryStore.setPairedFromCover(series.seriesId, on) } },
+                    summary = Res.string.manga_display_pair_shift_details, colors = colors,
+                )
+            }
             if (series != null && (series.rotation != null || series.cropMargins != null || series.panelByPanel != null)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
                     Text(
@@ -242,6 +239,25 @@ fun MangaDisplaySheet(
                         },
                     ) { Text(stringResource(Res.string.manga_display_for_all)) }
                 }
+            }
+            if (series != null) Section(Res.string.manga_display_section_pages)
+            if (series?.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
+                ChoiceRow(Res.string.manga_page_fit, MangaPageFit.entries, pageFit, ::pageFitName, settings::setPageFit)
+                if (pageFit != MangaPageFit.WHOLE) {
+                    Text(
+                        stringResource(Res.string.manga_page_fit_details),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                ChoiceRow(Res.string.manga_wide_pages, MangaWidePages.entries, widePages, ::widePagesName, settings::setWidePages)
+            }
+            if (panels && onePage) {
+                SettingsSwitchRow(
+                    Res.string.manga_panels_whole_first, wholePageFirst, settings::setWholePageFirst,
+                    summary = Res.string.manga_panels_whole_first_details, colors = colors,
+                )
             }
             // On paper-like screens the background is always the page's.
             if (!LocalEInk.current) ChoiceRow(Res.string.manga_display_background, MangaBackground.entries, background, ::backgroundName, settings::setBackground)
@@ -287,16 +303,18 @@ fun MangaDisplaySheet(
                     summary = Res.string.manga_display_pair_sideways_details, colors = colors,
                 )
             }
-            if (series?.readingMode == MangaReadingMode.DOUBLE_SPREAD || pairSideways && series?.readingMode == MangaReadingMode.RTL_PAGED) {
-                SettingsSwitchRow(
-                    Res.string.manga_display_pair_shift, series.pairedFromCover,
-                    { on -> container.applicationScope.launch(Dispatchers.IO) { container.mangaLibraryStore.setPairedFromCover(series.seriesId, on) } },
-                    summary = Res.string.manga_display_pair_shift_details, colors = colors,
-                )
-            }
         }
     }
 }
+
+/** Says for what the settings below it hold. */
+@Composable
+private fun Section(label: StringResource) = Text(
+    stringResource(label),
+    style = MaterialTheme.typography.titleSmall,
+    color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+)
 
 @Composable
 private fun LookSlider(label: StringResource, value: Float, onChange: (Float) -> Unit) {

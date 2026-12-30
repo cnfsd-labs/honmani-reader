@@ -58,6 +58,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.sharedui.resources.manga_mode_for_new
+import app.honmani.reader.sharedui.resources.manga_read_again
 import app.honmani.reader.ui.MessageHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -426,6 +427,7 @@ fun MangaSeriesScreen(
                     series = series,
                     summary = summary,
                     continueChapter = continueChapter,
+                    firstChapter = downloadedChapters.firstOrNull(),
                     showOpenMihon = mihonInstalled && continueChapter == null,
                     dataDir = dataDir,
                     eInk = eInk,
@@ -621,6 +623,8 @@ private fun MangaSeriesHeaderCard(
     series: MangaSeries,
     summary: MangaSeriesSummary,
     continueChapter: MangaChapter?,
+    /** The first one on the device: where reading a finished series again starts. */
+    firstChapter: MangaChapter?,
     showOpenMihon: Boolean,
     dataDir: File?,
     eInk: Boolean,
@@ -674,7 +678,7 @@ private fun MangaSeriesHeaderCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(2.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (continueChapter != null) {
                             Button(
                                 onClick = { onContinue(continueChapter) },
@@ -687,6 +691,10 @@ private fun MangaSeriesHeaderCard(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(stringResource(MangaViewerState.continueLabel(summary, continueChapter)))
+                            }
+                        } else if (firstChapter != null) {
+                            Button(onClick = { onContinue(firstChapter) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                                Text(stringResource(Res.string.manga_read_again))
                             }
                         }
                         if (showOpenMihon) {
@@ -833,7 +841,8 @@ private fun DownloadedChapterRow(
                 }
 
                 val fullyCached = chapter.pageCount > 0 && cachedPages >= chapter.pageCount
-                if (!choosing && !isOcrRunningThis && chapter.mokuroHandle == null && !fullyCached) {
+                // Not beside what was read: there it would only stand in the way of the titles.
+                if (!choosing && !isCompleted && !isOcrRunningThis && chapter.mokuroHandle == null && !fullyCached) {
                     TextButton(onClick = onStartOcr, enabled = canStartOcr) { Text(stringResource(Res.string.manga_ocr_button)) }
                 }
                 if (!choosing) IconButton(onClick = onToggleRead) {
