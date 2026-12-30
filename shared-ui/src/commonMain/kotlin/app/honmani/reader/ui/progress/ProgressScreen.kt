@@ -147,7 +147,6 @@ import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.nextPageInCycle
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReadNextButton
-import app.honmani.reader.ui.stats.NO_VALUE
 import app.honmani.reader.ui.stats.StatisticsContent
 import app.honmani.reader.ui.stats.StatisticsViewModel
 import app.honmani.reader.ui.stats.characters
@@ -457,14 +456,15 @@ fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
                 )
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val figures = listOf(
+            val figures = listOfNotNull(
                 if (reviews.due > 0) {
                     number(reviews.due.toLong()) to stringResource(Res.string.progress_reviews_due)
                 } else {
                     number(reviews.today.toLong()) to stringResource(Res.string.progress_reviews_today)
                 },
-                (reviews.retention?.let { stringResource(Res.string.progress_retention_value, Math.round(it * 100).toInt()) } ?: NO_VALUE) to
-                    stringResource(Res.string.progress_retention),
+                reviews.retention?.let {
+                    stringResource(Res.string.progress_retention_value, Math.round(it * 100).toInt()) to stringResource(Res.string.progress_retention)
+                },
                 number(reviews.inReview.toLong()) to stringResource(Res.string.progress_words_in_review),
             )
             // Below each other when large letters would break the words.

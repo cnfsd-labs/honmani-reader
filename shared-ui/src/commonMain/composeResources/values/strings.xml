@@ -273,6 +273,11 @@
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>
     </plurals>
+    <!-- In the list of free books: a phone's page holds far less than a printed one -->
+    <plurals name="aozora_pages_print">
+        <item quantity="one">%1$d page in print</item>
+        <item quantity="other">%1$d pages in print</item>
+    </plurals>
     <string name="aozora_add">Download and read</string>
     <string name="aozora_error_list_network">The list could not be loaded. Check your internet connection and try again.</string>
     <string name="aozora_error_list_new">The list needs a newer version of Honmani.</string>
@@ -794,7 +799,6 @@
     <string name="reader_turn_hint_horizontal">Swipe left for the next page. Tap a word to look it up, or the bottom edge for the menu.</string>
     <string name="reader_turn_hint_scroll">Swipe to read on. Tap a word to look it up, or the bottom edge for the menu.</string>
     <!-- Once, after the first lookup in a book -->
-    <string name="reader_saved_hint_starred">Review only starred words</string>
     <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them. Particles and names are left out.</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
     <string name="reader_menu_hint_open">Open it</string>
@@ -1767,6 +1771,8 @@
     <string name="review_left_due">%1$d to review</string>
     <string name="review_left_new">%1$d new</string>
     <string name="review_left_again">%1$d again</string>
+    <!-- Over "Show answer" in the first sessions: what to ask oneself -->
+    <string name="review_first_question">Do you know how it is read and what it means?</string>
     <string name="review_show_answer">Show answer</string>
     <string name="review_forgot">Forgot</string>
     <string name="review_got_it">Got it</string>
@@ -1894,6 +1900,10 @@
     <string name="review_not_a_word">Not a word</string>
     <string name="review_not_a_word_note">Not highlighted in books, no reviews</string>
     <string name="review_remove">Remove</string>
+    <!-- In the menu of the lookup panel: which meaning the word's cards show -->
+    <string name="lookup_choose_meaning">Choose the meaning</string>
+    <!-- Under a word's meanings, after one was chosen for its cards -->
+    <string name="lookup_card_meaning">On your cards: %1$s</string>
     <string name="review_edit_title">Meaning of %1$s</string>
     <string name="review_edit_senses">Or choose from the dictionary</string>
     <string name="review_edit_label">Meaning</string>
@@ -2001,6 +2011,9 @@
     <string name="sentence_note_te_yaru">After て: does it for somebody, or to them out of spite.</string>
     <string name="sentence_note_must">After なければ and its short forms: “must …”.</string>
     <string name="sentence_note_must_not">After ては: “must not …”.</string>
+    <!-- On the verb of 行かなければならない and 行ってはいけない -->
+    <string name="sentence_note_must_verb">With ならない or いけない after it: “must …”.</string>
+    <string name="sentence_note_must_not_verb">With はいけない or はならない after it: “must not …”.</string>
     <string name="sentence_note_mono_da">ものだ after a plain form: how things are, what used to be, or a strong feeling.</string>
     <string name="sentence_note_must_short">At the end of a sentence: “have to …”; いけない is left out.</string>
     <string name="sentence_note_but">After a whole statement: “but …”, or just a soft link to what follows.</string>
@@ -2008,6 +2021,7 @@
     <string name="sentence_note_noni_for">のに with a purpose here: “for doing …”, “in order to …”.</string>
     <string name="sentence_note_counter">After a number: counts things of this kind.</string>
     <string name="sentence_note_name">Together with the next kanji this is probably a name.</string>
+    <string name="sentence_note_person">Before ちゃん or くん this is probably a name. It is not saved.</string>
     <!-- Tapped on drawn sounds in a manga, such as プルルルル -->
     <string name="lookup_probably_sound">“%1$s” is probably a sound effect, not a word.</string>
     <!-- Above the entry of a single kanji: 藤 of 斉藤 -->
@@ -2072,7 +2086,7 @@
     <!-- The last stop of the road from N5 on: harder than JLPT N1. -->
     <string name="skill_road_native">Native</string>
     <string name="skill_road_description">%1$d on a scale of 100, %2$s</string>
-    <string name="skill_measuring">Still measuring: your skill shows after %2$d minutes of reading in books with a difficulty (%1$d so far).</string>
+    <string name="skill_measuring">Read for %2$d minutes in books marked N5 to N1 to see your skill (%1$d so far).</string>
     <string name="skill_parts">Vocabulary %1$d (about %2$s words), fluency %3$d.</string>
     <string name="skill_from_speed">Estimated from your reading speed</string>
     <string name="skill_vocabulary_waiting">So far it is an estimate from your reading speed. Your vocabulary counts too after %1$s characters in books with a difficulty: %2$s read.</string>

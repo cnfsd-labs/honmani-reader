@@ -1,5 +1,9 @@
 package app.honmani.reader.ui.review
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -96,6 +100,16 @@ internal fun MeaningDialog(expression: String, reading: String, meaning: String,
             }
         }
     }
+}
+
+/** [MeaningDialog] over a lookup: starts with the meaning the word was saved with, else [first], the dictionary's first one. */
+@Composable
+internal fun PanelMeaningDialog(expression: String, reading: String, first: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    val words = LocalHonmaniContainer.current.wordRepository
+    val meaning by produceState<String?>(null, expression, reading) {
+        value = withContext(Dispatchers.IO) { words.find(expression, reading)?.gloss }.orEmpty().ifBlank { first }
+    }
+    meaning?.let { MeaningDialog(expression, reading, it, onSave, onDismiss) }
 }
 
 /** "Wrong word?": the words that can stand in [sentence] where [expression] was saved; a tap puts one in its place. */

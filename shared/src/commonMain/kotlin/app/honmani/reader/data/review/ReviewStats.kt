@@ -151,7 +151,8 @@ object ReviewStats {
         val retention = retention(logs, from, zone, startHour)
         val (young, firm) = logs.partition { it.elapsedDays < FIRM_DAYS }
         return ReviewSummary(
-            today = logs.count { it.at >= dayStart },
+            // Words, as the end of a session counts them: one forgotten and asked again is still one.
+            today = logs.filter { it.at >= dayStart }.distinctBy { it.wordId }.size,
             newToday = newToday,
             todayMillis = timeSpent(logs, dayStart),
             retention = retention?.first,

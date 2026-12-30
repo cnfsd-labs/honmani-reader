@@ -445,7 +445,7 @@ private fun CardStack(cards: Int, onClick: () -> Unit, /** Leaves room for somet
     val eInk = LocalEInk.current
     val colors = MaterialTheme.colorScheme
     val border = if (eInk) BorderStroke(1.dp, colors.outline) else null
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 16.dp)) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = if (low) 2.dp else 16.dp)) {
         // The cards behind show at the corners only; one card alone has none.
         if (cards > 2) Surface(shape = shape, color = colors.surfaceContainer, border = border, modifier = Modifier.size(STACK_WIDTH, height).rotate(7f)) {}
         if (cards > 1) Surface(shape = shape, color = colors.surfaceContainerHigh, border = border, modifier = Modifier.size(STACK_WIDTH, height).rotate(-4f)) {}

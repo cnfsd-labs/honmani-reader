@@ -142,6 +142,29 @@ class SentenceContextTest {
     }
 
     @Test
+    fun mustIsOneFormWithItsVerb() {
+        val go = entry("ゆかねば", "行く", "ゆく", "v5", Inflection.NEGATIVE, Inflection.CONDITIONAL_BA)
+        assertEquals(SentenceNote.MUST_VERB, at("|ゆかねばなりません。", go).note)
+        assertEquals(SentenceNote.MUST_VERB, at("町へ|ゆかねばならない", go).note)
+        assertNull(at("町へ|ゆかねばと思う", go).note)
+        assertEquals(SentenceNote.MUST_NOT_VERB, at("町へ|行ってはいけない", entry("行って", "行く", "いく", "v5", Inflection.TE)).note)
+        val become = arrayOf(entry("なりません", "成る", "なる", "v5", Inflection.NEGATIVE), entry("なりません", "ならない", "ならない", "adj-i"))
+        assertEquals("ならない", at("ゆかねば|なりません", *become).readings().first())
+        assertEquals(SentenceNote.MUST, at("ゆかねば|なりません", *become).note)
+        assertEquals("なる", at("雪に|なりません", *become).readings().first())
+    }
+
+    @Test
+    fun aKanjiBeforeChanIsAName() {
+        assertEquals(SentenceNote.PERSON, note("|正ちゃんは", "正"))
+        assertEquals(SentenceNote.PERSON, note("もう、|正くんは", "正"))
+        assertNull(note("|犬ちゃんは", "犬"))
+        assertEquals(SentenceNote.PERSON, note("|正ちゃんと遊ぶ", "正"))
+        assertNull(note("|今ちゃんと見た", "今"))
+        assertNull(note("|正しい", "正しい"))
+    }
+
+    @Test
     fun morePatternsHaveTheirNote() {
         assertEquals(SentenceNote.MUST_SHORT, note("もう|行かなきゃ。", "行かなきゃ"))
         assertEquals(SentenceNote.MAY, note("食べなくても|いいよ", "いい"))

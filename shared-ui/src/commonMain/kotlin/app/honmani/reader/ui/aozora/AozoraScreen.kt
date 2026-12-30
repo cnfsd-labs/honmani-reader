@@ -99,6 +99,7 @@ import app.honmani.reader.sharedui.resources.aozora_old_kana
 import app.honmani.reader.sharedui.resources.aozora_old_kana_details
 import app.honmani.reader.sharedui.resources.aozora_old_kanji_details
 import app.honmani.reader.sharedui.resources.aozora_pages
+import app.honmani.reader.sharedui.resources.aozora_pages_print
 import app.honmani.reader.sharedui.resources.aozora_refresh
 import app.honmani.reader.sharedui.resources.aozora_search
 import app.honmani.reader.sharedui.resources.aozora_sort_no_skill
@@ -430,7 +431,7 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
 /** "2,000 characters (3 pages)": the pages of a paperback, up to a whole one. */
 @Composable
 private fun shortLength(characters: Int): String =
-    (PrintedAmount.of(characters.toLong()) as? PrintedAmount.Pages)?.count?.let { pluralStringResource(Res.plurals.aozora_pages, it, it) }
+    (PrintedAmount.of(characters.toLong()) as? PrintedAmount.Pages)?.count?.let { pluralStringResource(Res.plurals.aozora_pages_print, it, it) }
         ?: characters(roundedLength(characters))
 
 @Composable

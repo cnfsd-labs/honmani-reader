@@ -48,6 +48,9 @@ data class CardContent(
 /** What one dictionary says about a word: its title and its senses, each a list of glosses. */
 data class DictionaryMeaning(val dictionary: String, val senses: List<List<String>>)
 
+/** The first meaning of the first dictionary, as a saved word keeps it; empty if there is none. */
+fun LookupGroup.firstMeaning(): String = sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty()
+
 /** The word's meanings in every dictionary that has it, as [CardContent.glossary]. */
 fun LookupGroup.cardGlossary(): List<DictionaryMeaning> =
     sections.map { section -> DictionaryMeaning(section.dictionaryTitle, section.senses.map { it.glosses }.filter { it.isNotEmpty() }) }

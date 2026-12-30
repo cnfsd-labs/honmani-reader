@@ -584,6 +584,7 @@ fun WordsScreen(
                 onSetIgnored = searchPanel::setIgnored,
                 onMarkLearned = searchPanel::markLearned,
                 onSetFurigana = searchPanel::setFurigana,
+                onSetMeaning = searchPanel::setMeaning,
                 onListen = searchPanel::listen,
                 onLookupWord = searchPanel::lookupWord,
                 onShowKanji = searchPanel::showKanji,

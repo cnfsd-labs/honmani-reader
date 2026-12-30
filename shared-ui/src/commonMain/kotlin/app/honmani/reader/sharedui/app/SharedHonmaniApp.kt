@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.app
 
+import app.honmani.reader.sharedui.reader.LocalPageCovered
 import app.honmani.reader.ui.anki.rememberCardAccess
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -196,6 +197,7 @@ fun SharedHonmaniApp(
                 LocalPlatformActions provides actions,
                 LocalLayoutMode provides layoutMode,
                 LocalExampleSentences provides container.exampleSentences,
+                LocalPageCovered provides remember { mutableStateOf(false) },
             ) {
                 SharedHonmaniShell(
                     container = container,
@@ -297,7 +299,8 @@ private fun SharedHonmaniShell(
     var askingCardStyle by remember { mutableStateOf(false) }
     val cardAccess = rememberCardAccess(onAsking = { askingCardStyle = it })
     // The page is a window of its own above everything drawn here, so it hides while a dialog or a lookup covers it.
-    val pageCovered = recordingsOffered || askingCardStyle || dictionaryRequest.value != null || LocalPlatformActions.current.ankiProblem.value != null
+    val panelCovers = LocalPageCovered.current
+    val pageCovered = panelCovers?.value == true || recordingsOffered || askingCardStyle || dictionaryRequest.value != null || LocalPlatformActions.current.ankiProblem.value != null
     val readerVisible = openEpub != null &&
         !readerSettingsOpen &&
         syncQuestion == null &&

@@ -133,6 +133,8 @@ class ReaderViewModel(
     private val takeBackCard: suspend (String, String, Long) -> Boolean = { _, _, _ -> false },
     /** Which of these written forms are in Anki, as [WordRepository.key]s. */
     private val inAnki: suspend (Collection<String>) -> Set<String> = { emptySet() },
+    /** Asks AnkiDroid itself for this word (expression, reading): also notes Honmani didn't make. */
+    private val hasNote: suspend (expression: String, reading: String) -> Boolean = { _, _ -> false },
     /** Which of these words (expression, reading) are starred, as [WordRepository.key]s. */
     private val starredAmong: suspend (Collection<Pair<String, String>>) -> Set<String> = { emptySet() },
     /** Stars or unstars the saved word (expression, reading). */
@@ -163,6 +165,8 @@ class ReaderViewModel(
     private val restoreWord: suspend (DeletedWord) -> Unit = {},
     /** The furigana corrections of these words (expression, reading) that have one, by [WordRepository.key]. */
     private val furiganaAmong: suspend (Collection<Pair<String, String>>) -> Map<String, String> = { emptyMap() },
+    /** Keeps the meaning the reader chose for the saved word (expression, reading). */
+    private val saveMeaning: suspend (expression: String, reading: String, meaning: String) -> Unit = { _, _, _ -> },
     /** Saves the furigana correction of the saved word (expression, reading); blank removes it. */
     private val saveFurigana: suspend (expression: String, reading: String, furigana: String) -> Unit = { _, _, _ -> },
     /** The kanji dictionaries' entries for the kanji in a text; see [app.honmani.reader.lookup.DictionaryLookup.kanji]. */
@@ -462,6 +466,10 @@ class ReaderViewModel(
             }
         }
         offerReview(tap)
+        val best = groups.first()
+        if (hasNote(best.expression, best.reading)) {
+            updateRootResults(tap) { it.copy(inAnki = it.inAnki + WordRepository.key(best.expression, best.reading)) }
+        }
     }
 
     /**
@@ -919,6 +927,26 @@ class ReaderViewModel(
             } catch (e: Exception) {
                 log("Saving furigana failed: $e")
                 updateResults(tap, change(before))
+            }
+        }
+    }
+
+    /** Keeps [meaning] for the cards of [group], which is saved first if this lookup hasn't. */
+    fun setMeaning(group: LookupGroup, meaning: String) {
+        val state = _panel.value as? LookupPanelState.Results ?: return
+        if (state.previous != null) return
+        val tap = state.tap
+        val key = WordRepository.key(group.expression, group.reading)
+        keep(key)
+        viewModelScope.launch {
+            try {
+                record(tap, group).join()
+                saveMeaning(group.expression, group.reading, meaning)
+                if (!recordsTaps) updateResults(tap) { it.copy(saved = it.saved + key) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("Saving the meaning failed: $e")
             }
         }
     }
@@ -1453,6 +1481,7 @@ class ReaderViewModel(
                     addCard = { container.ankiExporter.add(it) },
                     takeBackCard = { expression, reading, note -> container.ankiExporter.takeBack(expression, reading, note) },
                     inAnki = { container.wordRepository.inAnki(it) },
+                    hasNote = container.ankiExporter::hasNote,
                     starredAmong = { container.wordRepository.starredAmong(it) },
                     saveStar = { expression, reading, starred ->
                         container.wordRepository.setStarred(expression, reading, starred)
@@ -1472,6 +1501,7 @@ class ReaderViewModel(
                     },
                     restoreWord = { container.wordRepository.restore(it) },
                     furiganaAmong = { container.wordRepository.furiganaAmong(it) },
+                    saveMeaning = { expression, reading, meaning -> container.wordRepository.setGloss(expression, reading, meaning) },
                     saveFurigana = { expression, reading, furigana ->
                         container.wordRepository.setFurigana(expression, reading, furigana)
                     },

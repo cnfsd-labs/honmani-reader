@@ -1,5 +1,10 @@
 package app.honmani.reader.sharedui.reader
 
+import app.honmani.reader.sharedui.resources.lookup_choose_meaning
+import app.honmani.reader.ui.review.PanelMeaningDialog
+import app.honmani.reader.anki.firstMeaning
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.DisposableEffect
 import app.honmani.reader.ui.anki.problemNotice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -225,6 +230,9 @@ internal class BubbleReread(val readBy: String, val ways: List<BubbleRereadWay>)
 
 internal class BubbleRereadWay(val label: String, val onClick: () -> Unit)
 
+/** Set to true while a dialog lies over an open book on the desktop, whose page is a window above everything drawn; null elsewhere. */
+internal val LocalPageCovered = compositionLocalOf<MutableState<Boolean>?> { null }
+
 internal val LocalBubbleReread = compositionLocalOf<BubbleReread?> { null }
 
 /** Opens the dictionaries, for a lookup that finds none installed. */
@@ -308,6 +316,9 @@ fun SharedLookupPanel(
     var isSound by remember(request, currentQuery) { mutableStateOf(false) }
     var result by remember(request, currentQuery) { mutableStateOf(place.result ?: held?.result) }
     var groups by remember(request, currentQuery) { mutableStateOf(place.groups.ifEmpty { held?.groups.orEmpty() }) }
+    // The word whose meaning is being chosen, and the meanings chosen since the panel is there.
+    var choosing by remember { mutableStateOf<LookupGroup?>(null) }
+    val meanings = remember { mutableStateMapOf<String, String>() }
     var starredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var learnedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var ignoredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -442,6 +453,10 @@ fun SharedLookupPanel(
             ignoredKeys = ignored
             inAnkiKeys = inAnki
             dueKeys = due
+            pairs.firstOrNull()?.let { (expression, reading) ->
+                val key = WordRepository.key(expression, reading)
+                if (key !in inAnki && container.ankiExporter.hasNote(expression, reading)) inAnkiKeys = inAnkiKeys + key
+            }
         }
     }
 
@@ -719,6 +734,8 @@ fun SharedLookupPanel(
                             } else {
                                 null
                             },
+                            cardMeaning = meanings[wordKey],
+                            onChooseMeaning = if (group.firstMeaning().isEmpty()) null else ({ choosing = group }),
                             onToggleStar = {
                                 scope.launch {
                                     ensureWordSaved(container, group, request, sentenceOffset)
@@ -854,6 +871,28 @@ fun SharedLookupPanel(
                 }
             }
         } }
+    }
+
+    choosing?.let { group ->
+        val covered = LocalPageCovered.current
+        DisposableEffect(covered) {
+            covered?.value = true
+            onDispose { covered?.value = false }
+        }
+        PanelMeaningDialog(
+            expression = group.expression,
+            reading = group.reading,
+            first = group.firstMeaning(),
+            onSave = { meaning ->
+                choosing = null
+                meanings[WordRepository.key(group.expression, group.reading)] = meaning
+                scope.launch {
+                    ensureWordSaved(container, group, request, sentenceOffset)
+                    withContext(Dispatchers.IO) { container.wordRepository.setGloss(group.expression, group.reading, meaning) }
+                }
+            },
+            onDismiss = { choosing = null },
+        )
     }
 
     if (embedded) {
@@ -1071,6 +1110,8 @@ private fun WordEntry(
     saved: Boolean,
     insteadOfSaved: Boolean,
     onSaveThis: (() -> Unit)?,
+    cardMeaning: String?,
+    onChooseMeaning: (() -> Unit)?,
     onToggleStar: () -> Unit,
     onToggleLearned: () -> Unit,
     onToggleIgnored: () -> Unit,
@@ -1098,6 +1139,7 @@ private fun WordEntry(
             onSaveThis = onSaveThis,
             insteadOfSaved = insteadOfSaved,
             onReview = onGradeDue,
+            cardMeaning = cardMeaning,
             metIn = metIn,
             underMeanings = underMeanings,
             menu = {
@@ -1105,6 +1147,7 @@ private fun WordEntry(
                     listOfNotNull(
                         if (picksWords) null else WordToggle(if (isStarred) Res.string.action_unstar_word else Res.string.action_star_word, false, onToggleStar),
                         WordToggle(if (isLearned) Res.string.lookup_known else Res.string.lookup_mark_known, isLearned, onToggleLearned),
+                        onChooseMeaning?.let { WordToggle(Res.string.lookup_choose_meaning, false, it) },
                         WordToggle(if (isIgnored) Res.string.action_unignore_word else Res.string.action_ignore_word, false, onToggleIgnored),
                     ),
                 )
@@ -1212,7 +1255,7 @@ private fun RereadButton(reread: BubbleReread) {
 private fun lookedUp(group: LookupGroup, request: LookupRequest, sentenceOffset: Int) = LookedUpWord(
     expression = group.expression,
     reading = group.reading,
-    gloss = group.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty(),
+    gloss = group.firstMeaning(),
     surface = group.source,
     sentence = request.sentence,
     surfaceStart = sentenceOffset,

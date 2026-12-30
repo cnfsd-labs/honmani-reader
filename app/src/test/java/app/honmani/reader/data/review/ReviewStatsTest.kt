@@ -79,11 +79,11 @@ class ReviewStatsTest {
 
     @Test
     fun summaryCountsTodaysReviewsAndHidesWhenThereIsNothing() {
-        val logs = listOf(log(dayStart - 1_000), log(dayStart + 10_000), log(dayStart + 20_000, Grade.AGAIN))
+        val logs = listOf(log(dayStart - 1_000), log(dayStart + 10_000), log(dayStart + 20_000, Grade.AGAIN, word = 2), log(dayStart + 20_000, elapsed = 0.0, word = 2))
 
         val summary = ReviewStats.summary(logs, cardsInReview = 7, anyCard = true, newToday = 1, now = now, zone = zone)
 
-        assertEquals(2, summary.today)
+        assertEquals("a word forgotten and asked again is one", 2, summary.today)
         assertEquals(1, summary.newToday)
         assertEquals(7, summary.inReview)
         // The first of today follows an answer 11 s before midnight: that gap counts.

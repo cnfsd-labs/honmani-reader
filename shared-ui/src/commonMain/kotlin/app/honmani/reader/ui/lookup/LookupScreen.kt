@@ -213,6 +213,7 @@ internal fun LookupPanelArea(
                 showAnki = ankiEnabled,
                 onSetStarred = viewModel::setStarred,
                 onSetFurigana = viewModel::setFurigana,
+                onSetMeaning = viewModel::setMeaning,
                 onSetIgnored = viewModel::setIgnored,
                 onMarkLearned = viewModel::markLearned,
                 onListen = viewModel::listen,

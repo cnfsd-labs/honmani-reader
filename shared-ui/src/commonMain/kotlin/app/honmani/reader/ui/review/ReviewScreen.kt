@@ -214,6 +214,7 @@ import app.honmani.reader.sharedui.resources.review_edit_meaning
 import app.honmani.reader.sharedui.resources.review_edit_note
 import app.honmani.reader.sharedui.resources.review_edit_sentence
 import app.honmani.reader.sharedui.resources.review_edit_title
+import app.honmani.reader.sharedui.resources.review_first_question
 import app.honmani.reader.sharedui.resources.review_forgot
 import app.honmani.reader.sharedui.resources.review_from_book
 import app.honmani.reader.sharedui.resources.review_go_on_today
@@ -1438,12 +1439,21 @@ private fun AnswerButtons(revealed: Boolean, nextDays: Int?, asksAgain: Boolean,
         label = "answer buttons",
     ) { isRevealed ->
         if (!isRevealed) {
-            Button(
-                onClick = { if (!revealed) onReveal() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = BUTTON_HEIGHT),
-            ) { Text(stringResource(Res.string.review_show_answer)) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { if (!revealed) onReveal() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = BUTTON_HEIGHT),
+                ) { Text(stringResource(Res.string.review_show_answer)) }
+                // In the place of the line under the answers, so nothing moves when the card turns.
+                if (swipeHint || hintRoom) Text(
+                    stringResource(Res.string.review_first_question),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp).then(if (swipeHint) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
+                )
+            }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {

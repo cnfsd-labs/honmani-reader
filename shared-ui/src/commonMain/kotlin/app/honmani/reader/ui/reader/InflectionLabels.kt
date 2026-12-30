@@ -54,7 +54,10 @@ import app.honmani.reader.sharedui.resources.sentence_note_must_short
 import app.honmani.reader.sharedui.resources.sentence_note_n_explains
 import app.honmani.reader.sharedui.resources.sentence_note_na_end
 import app.honmani.reader.sharedui.resources.sentence_note_na_link
+import app.honmani.reader.sharedui.resources.sentence_note_must_not_verb
+import app.honmani.reader.sharedui.resources.sentence_note_must_verb
 import app.honmani.reader.sharedui.resources.sentence_note_name
+import app.honmani.reader.sharedui.resources.sentence_note_person
 import app.honmani.reader.sharedui.resources.sentence_note_no_end
 import app.honmani.reader.sharedui.resources.sentence_note_noni_for
 import app.honmani.reader.sharedui.resources.sentence_note_sou_hearsay
@@ -129,4 +132,7 @@ fun SentenceNote.labelRes(): StringResource = when (this) {
     SentenceNote.NONI_FOR -> Res.string.sentence_note_noni_for
     SentenceNote.COUNTER -> Res.string.sentence_note_counter
     SentenceNote.NAME -> Res.string.sentence_note_name
+    SentenceNote.PERSON -> Res.string.sentence_note_person
+    SentenceNote.MUST_VERB -> Res.string.sentence_note_must_verb
+    SentenceNote.MUST_NOT_VERB -> Res.string.sentence_note_must_not_verb
 }

@@ -267,6 +267,17 @@ class AnkiExporterTest {
     }
 
     @Test
+    fun ownNoteType_saysWhichWordsItHasAlready() = runBlocking {
+        ownType()
+        assertFalse(exporter.hasNote("名前", "なまえ"))
+        exporter.add(savedWord())
+        assertTrue(exporter.hasNote("名前", "なまえ"))
+        assertFalse(exporter.hasNote("猫", "ねこ"))
+        settings.setCardStyle(CardStyle.HONMANI)
+        assertFalse("Honmani knows its own notes", exporter.hasNote("名前", "なまえ"))
+    }
+
+    @Test
     fun ownNoteType_withoutAWordField_isRefused_andNothingIsAdded() = runBlocking {
         ownType(mapping = FieldMapping(mapOf("MainDefinition" to CardSource.MEANING, "Gone" to CardSource.WORD)))
 
@@ -347,6 +358,22 @@ class AnkiExporterTest {
         assertEquals((result as AnkiResult.Added).noteId, words.find(word.id)?.ankiNoteId)
         // Audio files are removed once AnkiDroid has its copies.
         assertTrue(folder.root.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun aCardFromALookupShowsTheMeaningChosenForTheWord() = runBlocking {
+        val senses = listOf(listOf("name", "full name"), listOf("reputation"))
+        val lookup = CardContent("名前", "なまえ", senses, sentence = "名前はまだ無い。", surfaceStart = 0, surfaceEnd = 2)
+        savedWord()
+        words.setGloss("名前", "なまえ", "name; full name")
+        exporter.add(lookup)
+        assertEquals("the dictionary's first one is no choice", "<ol><li>name; full name</li><li>reputation</li></ol>", anki.notes.single().fields[3])
+
+        anki.notes.clear()
+        words.setAnkiNote(words.find("名前", "なまえ")!!.id, null)
+        words.setGloss("名前", "なまえ", "reputation")
+        exporter.add(lookup)
+        assertEquals("reputation", anki.notes.single().fields[3])
     }
 
     @Test

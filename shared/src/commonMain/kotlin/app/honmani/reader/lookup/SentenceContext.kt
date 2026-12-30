@@ -35,6 +35,12 @@ enum class SentenceNote {
     /** 行ってはいけない. */
     MUST_NOT,
 
+    /** The verb itself in 行かなければならない. */
+    MUST_VERB,
+
+    /** The verb itself in 行ってはいけない. */
+    MUST_NOT_VERB,
+
     /** そういうもんだ. */
     MONO_DA,
 
@@ -55,6 +61,9 @@ enum class SentenceNote {
 
     /** 牛田さん. */
     NAME,
+
+    /** 正ちゃん. */
+    PERSON,
 }
 
 /**
@@ -76,6 +85,13 @@ object SentenceContext {
     private val AFTER_MUST_NOT = listOf("ては", "では", "ちゃ", "じゃ")
     private val VERB_AFTER_STEM = listOf("始め", "はじめ", "続け", "つづけ", "終わ", "終え", "過ぎ", "すぎ", "直し", "直す", "切っ", "切れ", "ながら", "かけ", "まく", "出し", "出す")
     private val HONORIFICS = listOf("さん", "くん", "君", "ちゃん", "様", "さま", "殿", "氏", "先生", "先輩")
+    private val MUST_ENDS = listOf("ならな", "ならぬ", "ならん", "なりませ", "なるまい", "いけな", "いけませ", "いけね", "だめ", "ダメ", "駄目", "あかん")
+
+    /** What a story calls ちゃん or くん without its being a name. */
+    private const val CREATURES = "犬猫熊兎狐狸豚牛馬羊猿鳥鶏亀蛙蟹虎象鼠蟻蜂蛇魚鬼孫嫁姪甥婿弟妹兄姉"
+
+    /** 今ちゃんと, 私ちゃんと: "properly" follows. */
+    private const val BEFORE_CHANTO = "今皆私僕俺君前昔後次朝昼夜時度日事方"
     private const val NAME_ENDS = "吉作雄郎助蔵夫彦"
     private val FEELINGS = listOf("懸念", "疑問", "疑い", "不安", "希望", "夢", "感情", "感", "思い", "想い", "恨み", "憧れ", "興味", "関心", "好意", "敵意", "殺意", "不満", "幻想", "憎しみ", "念")
 
@@ -128,6 +144,8 @@ object SentenceContext {
             if (source.length == 1) COUNTERS[rest.first()]?.let { reading -> return prefer { it.source.length == 1 && it.term.reading == reading } ?: entries }
         }
         return when {
+            // 行かなければなりません: ならない as a word of its own, not 成る.
+            source.startsWith("ならな") || source.startsWith("ならぬ") || source.startsWith("ならん") || source.startsWith("なりませ") -> if (needs(before) == null) null else word("ならない")
             rest.startsWith("までに") -> shorter("までに")
             rest.startsWith("マジで") -> shorter("マジで")
             source == "ないか" && last != null && last in "がはも" -> shorter("ない")
@@ -212,6 +230,7 @@ object SentenceContext {
     }
 
     private fun note(best: LookupEntry, before: String, after: String, rest: String): SentenceNote? {
+        mustOfVerb(best, after)?.let { return it }
         val atEnd = after.isEmpty() || after.first() in SENTENCE_ENDS || after.first() in "よねっぁ"
         val last = before.lastOrNull()
             ?: return SentenceNote.MUST_SHORT.takeIf { atEnd && SHORT_MUST.any(best.source::endsWith) } ?: nameNote(best, before, rest)
@@ -237,7 +256,7 @@ object SentenceContext {
             else -> when {
                 (rest.startsWith("つった") || rest.startsWith("つって")) && best.term.reading == "という" -> SentenceNote.TTSU
                 best.term.expression == "やる" && (last == 'て' || last == 'で') -> SentenceNote.TE_YARU
-                best.source.startsWith("なら") && best.term.reading == "なる" && Inflection.NEGATIVE in best.inflections -> needs(before)
+                (best.source.startsWith("なら") || best.source.startsWith("なりませ")) && (best.term.reading == "なる" && Inflection.NEGATIVE in best.inflections || best.term.reading == "ならない") -> needs(before)
                 best.term.reading.let { it == "いけない" || it == "いける" || it == "だめ" } && best.source.startsWith("いけ") -> needs(before)
                 best.source in setOf("もの", "もん", "もんだ", "ものだ") && listOf(rest.drop(2)).any { isCopula(it) } && !(best.source.startsWith("もの") && last == 'た') && !before.endsWith("ような") && !before.endsWith("みたいな") && (plain || last == 'な' || last == 'て') -> SentenceNote.MONO_DA
                 atEnd && SHORT_MUST.any(best.source::endsWith) -> SentenceNote.MUST_SHORT
@@ -252,6 +271,15 @@ object SentenceContext {
     private fun isBeforeNa(after: String): Boolean =
         after.startsWith("な") && after.length > 1 && after[1] !in SENTENCE_ENDS && after[1] !in NOT_AFTER_NA
 
+    /** ゆかねば before なりません, 行って before はいけない: what the whole says. */
+    private fun mustOfVerb(best: LookupEntry, after: String): SentenceNote? = when {
+        best.inflections.isEmpty() -> null
+        AFTER_MUST.any(best.source::endsWith) -> SentenceNote.MUST_VERB.takeIf { MUST_ENDS.any(after::startsWith) }
+        AFTER_MUST_NOT.any(best.source::endsWith) -> SentenceNote.MUST_NOT_VERB.takeIf { MUST_ENDS.any(after::startsWith) }
+        best.source.endsWith("て") || best.source.endsWith("で") -> SentenceNote.MUST_NOT_VERB.takeIf { after.startsWith("は") && MUST_ENDS.any(after.drop(1)::startsWith) }
+        else -> null
+    }
+
     private fun needs(before: String): SentenceNote? = when {
         AFTER_MUST.any(before::endsWith) -> SentenceNote.MUST
         AFTER_MUST_NOT.any(before::endsWith) -> SentenceNote.MUST_NOT
@@ -262,6 +290,8 @@ object SentenceContext {
     private fun nameNote(best: LookupEntry, before: String, rest: String): SentenceNote? {
         if (before.lastOrNull()?.let { JapaneseText.isKanji(it.code) } == true) return null
         val run = rest.takeWhile { JapaneseText.isKanji(it.code) }
+        // 正ちゃん: no 正.
+        if (run.length == 1 && best.source == run && run[0] !in CREATURES && (rest.startsWith("ちゃん", 1) && !(run[0] in BEFORE_CHANTO && rest.startsWith("ちゃんと", 1)) || rest.startsWith("くん", 1))) return SentenceNote.PERSON
         // 孝吉が, 杉作と
         if (run.length == 2 && run[1] in NAME_ENDS && best.source.length == 1) return SentenceNote.NAME
         val name = HONORIFICS.firstOrNull { run.endsWith(it) }?.let(run::removeSuffix) ?: run.takeIf { HONORIFICS.any(rest.drop(run.length)::startsWith) } ?: return null

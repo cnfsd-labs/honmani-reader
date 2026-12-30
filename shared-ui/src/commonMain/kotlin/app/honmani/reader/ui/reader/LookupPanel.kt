@@ -1,5 +1,7 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.ui.review.PanelMeaningDialog
+import app.honmani.reader.anki.firstMeaning
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -145,6 +147,8 @@ fun LookupPanel(
     onSetStarred: (LookupGroup, Boolean) -> Unit = { _, _ -> },
     /** "Correct furigana" in a word's overflow menu: save the corrected furigana (blank removes it); null shows no such entry. */
     onSetFurigana: ((LookupGroup, String) -> Unit)? = null,
+    /** "Choose the meaning" in a word's overflow menu: keep this one for its cards; null shows no such entry. */
+    onSetMeaning: ((LookupGroup, String) -> Unit)? = null,
     /** "Ignore word" in a word's overflow menu: ignore it (true) or stop ignoring it; null shows no such entry. */
     onSetIgnored: ((LookupGroup, Boolean) -> Unit)? = null,
     /** "Mark as learned" in a word's overflow menu: move it to Known; null shows no such entry. */
@@ -264,6 +268,23 @@ fun LookupPanel(
                 onSetFurigana?.invoke(correct, it)
             },
             onDismiss = { correcting = null },
+        )
+    }
+
+    // The word whose meaning is being chosen, and the meanings chosen since the panel is there.
+    var choosing by remember { mutableStateOf<LookupGroup?>(null) }
+    val meanings = remember { mutableStateMapOf<String, String>() }
+    choosing?.let { group ->
+        PanelMeaningDialog(
+            expression = group.expression,
+            reading = group.reading,
+            first = group.firstMeaning(),
+            onSave = {
+                choosing = null
+                meanings[WordRepository.key(group.expression, group.reading)] = it
+                onSetMeaning?.invoke(group, it)
+            },
+            onDismiss = { choosing = null },
         )
     }
 
@@ -506,6 +527,7 @@ fun LookupPanel(
                                     } else {
                                         null
                                     },
+                                    onChooseMeaning = if (onSetMeaning != null && group.firstMeaning().isNotEmpty()) ({ choosing = group }) else null,
                                     ignored = key in results.ignored,
                                     onSetIgnored = onSetIgnored?.let { set -> { set(group, it) } },
                                 )
@@ -659,6 +681,7 @@ fun LookupPanel(
                                     kanji = state.kanji,
                                     onShowKanji = onShowKanji,
                                     furigana = state.furigana[WordRepository.key(group.expression, group.reading)].orEmpty(),
+                                    cardMeaning = meanings[WordRepository.key(group.expression, group.reading)],
                                     metIn = state.tap.sentence.takeIf { i == 0 && state.previous == null },
                                     underMeanings = highlightUnderWord?.takeIf { i == 0 }?.let { { HighlightBar(it, inset = 0.dp) } },
                                 )

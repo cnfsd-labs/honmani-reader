@@ -304,6 +304,7 @@ object LookupGroups {
      * Nor is one kana found as a form of a word (い of 勧まない, as いる) a word met: it is what is left of one not found.
      */
     fun isGrammarWord(group: LookupGroup): Boolean {
+        if (group.note in NOTHING_TO_LEARN) return true
         if (group.inflections.isNotEmpty() && group.source.length == 1 && group.source[0] in 'ぁ'..'ヿ') return true
         val tags = group.sections.firstNotNullOfOrNull { section ->
             section.lines.firstOrNull()?.items?.filterIsInstance<GlossItem.Tag>()?.map { it.text }?.ifEmpty { null }
@@ -313,6 +314,9 @@ object LookupGroups {
 
     private fun isContentClass(tag: String): Boolean =
         CONTENT_WORDS.any { tag.contains(it) } || CONTENT_CODE.matches(tag)
+
+    /** ならない of 行かなければならない, and the kanji of a name. */
+    private val NOTHING_TO_LEARN = setOf(SentenceNote.MUST, SentenceNote.MUST_NOT, SentenceNote.NAME, SentenceNote.PERSON)
 
     private val GRAMMAR_CLASSES = setOf(
         // Jitendex's short labels too: "aux-verb" (た) contains "verb", which would make it a content word.

@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.sharedui.resources.lookup_choose_meaning
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -342,6 +343,7 @@ internal class WordActions(
     val onSetStarred: ((Boolean) -> Unit)?,
     val onMarkLearned: (() -> Unit)?,
     val onCorrectFurigana: (() -> Unit)?,
+    val onChooseMeaning: (() -> Unit)?,
     val ignored: Boolean,
     val onSetIgnored: ((Boolean) -> Unit)?,
 )
@@ -395,6 +397,7 @@ internal fun PanelMenu(
                 (if (word.starred) Res.string.action_unstar_word else Res.string.action_star_word) to { set(!word.starred) }
             },
             markLearned?.let { Res.string.action_mark_learned to it },
+            word.onChooseMeaning?.let { Res.string.lookup_choose_meaning to it },
             word.onCorrectFurigana?.let { Res.string.furigana_correct to it },
             word.onSetIgnored?.let { set ->
                 (if (word.ignored) Res.string.action_unignore_word else Res.string.action_ignore_word) to { set(!word.ignored) }

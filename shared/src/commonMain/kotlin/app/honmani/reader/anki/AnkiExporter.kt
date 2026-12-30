@@ -92,7 +92,7 @@ class AnkiExporter(
         lookup: WordLookupEntity? = null,
         deferred: MutableMap<Long, Long>? = null,
         speak: Boolean = true,
-    ): AnkiResult = add(content(word, lookup), deferred, speak)
+    ): AnkiResult = insert(content(word, lookup), deferred, speak)
 
     /** [words] as a text file for Anki's import ([AnkiTextFile]), for the chosen deck. */
     suspend fun textFile(words: List<WordEntity>): String {
@@ -240,12 +240,23 @@ class AnkiExporter(
         return if (found.senses.isNotEmpty() && (gloss.isBlank() || gloss in firsts)) found.senses else listOf(listOf(gloss))
     }
 
+    /** [content] of a lookup, with the meaning the reader chose for the saved word. */
+    private suspend fun withOwnMeaning(content: CardContent): CardContent {
+        val gloss = words.find(content.expression, content.reading)?.gloss.orEmpty()
+        if (gloss.isBlank() || content.senses.isEmpty()) return content
+        val found = WordDetails(senses = content.senses, glossary = content.glossary)
+        return content.copy(senses = ownMeaning(gloss, found, ofDeck(content.expression, content.reading)))
+    }
+
     /** The deck's recording of the sentence, if the card shows the deck's sentence. */
     private fun DeckExtras.sentenceOf(content: CardContent): File? =
         sentenceAudio?.takeIf { it.isFile && content.sentence.isNotBlank() && content.sentence == card.sentence }
 
     /** Adds a card for [content] and marks the saved word, if there is one, as in Anki. */
-    suspend fun add(content: CardContent, deferred: MutableMap<Long, Long>? = null, speak: Boolean = true): AnkiResult = mutex.withLock {
+    suspend fun add(content: CardContent, deferred: MutableMap<Long, Long>? = null, speak: Boolean = true): AnkiResult =
+        insert(withOwnMeaning(content), deferred, speak)
+
+    private suspend fun insert(content: CardContent, deferred: MutableMap<Long, Long>?, speak: Boolean): AnkiResult = mutex.withLock {
         withContext(Dispatchers.IO) {
             try {
                 addLocked(content, deferred, speak)
@@ -256,6 +267,24 @@ class AnkiExporter(
                 logWarning("Honmani.anki", "Adding a card failed", e)
                 AnkiResult.Failed(FailureReason.of(e))
             }
+        }
+    }
+
+    /**
+     * Whether the reader's own note type ([CardStyle.CUSTOM]) has this word already, also from another app or a computer. The other
+     * card types are only Honmani's, which remembers its notes. False if AnkiDroid can't be asked.
+     */
+    suspend fun hasNote(expression: String, reading: String): Boolean = settings.cardStyle.value == CardStyle.CUSTOM && withContext(Dispatchers.IO) {
+        try {
+            if (anki.packageName() == null || !anki.hasPermission()) return@withContext false
+            val custom = (resolveCustomNoteType(anki, settings) as? CustomResolution.Ready)?.type ?: return@withContext false
+            val key = custom.key(expression, reading)
+            anki.findNotes(custom.id, custom.wordIndex, key.first).any { custom.key(it.fields) == key }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarning("Honmani.anki", "Asking AnkiDroid for a word failed", e)
+            false
         }
     }
 

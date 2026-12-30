@@ -341,6 +341,11 @@ class WordRepository(
     /** Replaces the meaning kept for the word list and review (a lookup with a meaning of its own overwrites it). */
     suspend fun setGloss(id: Long, gloss: String) = dao.setGloss(id, gloss.take(MAX_GLOSS_LENGTH))
 
+    /** [setGloss] for a saved word by its written form and reading; nothing if it isn't saved. */
+    suspend fun setGloss(expression: String, reading: String, gloss: String) {
+        dao.find(expression, reading)?.let { setGloss(it.id, gloss) }
+    }
+
     /**
      * Changes a kept sentence of the word, [old] as a review card shows it, to [text] (to shorten a long
      * one, say) in every lookup that has it. False, and nothing changed, when the word is not in [text].
