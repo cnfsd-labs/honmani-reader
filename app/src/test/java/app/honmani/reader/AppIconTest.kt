@@ -27,6 +27,9 @@ class AppIconTest {
             AppIcon.show(context, accent)
             assertEquals(accent.name, listOf(AppIcon.entryOf(accent)), launcherEntries())
         }
+        AppIcon.somethingOpen = true
+        assertFalse("would close the open book", AppIcon.show(context, Accent.RED))
+        AppIcon.somethingOpen = false
         assertTrue(AppIcon.show(context, Accent.RED))
         assertFalse("once is enough", AppIcon.show(context, Accent.RED))
     }

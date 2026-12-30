@@ -10,6 +10,13 @@ import app.honmani.reader.data.settings.Accent
  * manifest (an alias of [HonmaniActivity]); switching means turning one on and the others off.
  */
 object AppIcon {
+    /**
+     * A book, a manga or a review is on screen. Android closes the app's open screens when the entry they were started from
+     * is switched off, so the icon waits until there is no place to lose.
+     */
+    @Volatile
+    var somethingOpen = false
+
     /** The entry for [accent]; the purple one for those without an icon. */
     fun entryOf(accent: Accent): String = when (accent) {
         Accent.PURPLE, Accent.SYSTEM, Accent.CUSTOM -> DEFAULT
@@ -18,6 +25,7 @@ object AppIcon {
 
     /** Shows the icon of [accent]; true if it was another one. Called when the app leaves the screen: a launcher redraws, and may move the icon. */
     fun show(context: Context, accent: Accent): Boolean {
+        if (somethingOpen) return false
         val wanted = entryOf(accent)
         val packages = context.packageManager
         fun component(entry: String) = ComponentName(context.packageName, entry)

@@ -152,7 +152,7 @@ internal fun ZoomableStrip(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     /** A tap on an edge while the strip still moves; see [onDoubleTapWhileMoving]. */
-    edges: Boolean = false,
+    edges: (x: Float, y: Float) -> Boolean = { _, _ -> false },
     onEdgeTap: (x: Float, y: Float) -> Unit = { _, _ -> },
     content: @Composable (Modifier) -> Unit,
 ) {

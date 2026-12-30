@@ -655,12 +655,28 @@ private fun VerticalSample(text: String, style: TextStyle, line: Dp, modifier: M
         val margin = 16.dp.toPx()
         val inLine = ((size.height - 2 * margin) / step).toInt().coerceAtLeast(1)
         val lines = ((size.width - 2 * margin) / line.toPx()).toInt().coerceAtLeast(1)
-        signs.take(inLine * lines).forEachIndexed { i, sign ->
-            val center = size.width - margin - (i / inLine + 0.5f) * line.toPx()
-            val top = margin + (i % inLine) * step
-            drawText(sign, topLeft = Offset(center - sign.size.width / 2f, top + (step - sign.size.height) / 2f))
+        var next = 0
+        sampleColumns(text, inLine).take(lines).forEachIndexed { column, signsHere ->
+            val center = size.width - margin - (column + 0.5f) * line.toPx()
+            repeat(signsHere.length) { i ->
+                val sign = signs[next++]
+                drawText(sign, topLeft = Offset(center - sign.size.width / 2f, margin + i * step + (step - sign.size.height) / 2f))
+            }
         }
     }
+}
+
+/** [text] in columns of [length] characters; a full stop or comma never begins one, it hangs under the column before. */
+internal fun sampleColumns(text: String, length: Int): List<String> {
+    val columns = ArrayList<String>()
+    var from = 0
+    while (from < text.length) {
+        var end = (from + length).coerceAtMost(text.length)
+        while (end < text.length && text[end] in "。、") end++
+        columns += text.substring(from, end)
+        from = end
+    }
+    return columns
 }
 
 private val SAMPLE_HEIGHT = 200.dp

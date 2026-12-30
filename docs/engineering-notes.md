@@ -51,6 +51,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   sonification stream is muted by ringer silent/vibrate); haptics follow the system setting
   (rules in `ui/theme/Haptics.kt`: one pulse per moment, also when animations are off).
 - **Wide windows** (`LayoutMode.Expanded`): the shelf's buttons stand on top, tabs keep a normal width; on a phone everything is in thumb reach.
+- **App icon in the accent colour** (`AppIcon`, off by default): one manifest alias per colour over `HonmaniActivity`; `.MainActivity` stays the purple one's name.
+  Switching an alias off closes the screens started from it, so the icon waits while a book, manga or review is open.
 - **Manga's own accent** (off by default): `HonmaniAppTheme` shows it while manga is read or the library was left on its manga
   side. The book page takes its colours from `LocalBookColors`, never the theme's. The fade
   is a picture of the old screen: fading the colours themselves composed everything at each step (30-40 ms a frame).
@@ -91,6 +93,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Soft page turn** (`page-turn.js`, off by default) only animates `translate` and `opacity` after ttu has scrolled; the old page is not kept, so a turn is never late.
 - **Centred lines** (`page-centre.js`): ttu fills a page from the right and pads paragraphs with furigana by 10 px, so margins and line counts differed from page
   to page; it narrows the box before ttu measures and lets single lines stand (`orphans`/`widows` 1). Desktop Chromium widens lines with furigana, the phone doesn't.
+  A page's first line is some pixels wider with furigana: the box lends that room on the left, or the last line falls off the page.
 - **Page look** (the reader's settings over an open book): `page-look.js` lays a style over ttu's until the sheet closes and the page reloads. ttu's own layout is
   not told, so nothing may be saved from it. It also writes "3 / 12" before the percentage: the page in ttu's section, not in the book, whose length in pages nobody knows.
 - **The lookup panel over a book** is light over a light page and dark over a dark one (`PageTheme`), whatever the app's theme.
@@ -453,7 +456,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   destroyed on purpose (Windows kills the threads first, a destructor then crashes the exit). There is no `WebViewAssetLoader`:
   `DesktopAssetServer` answers the same origin, everything else gets 403. SmartScreen and crash upload are off (privacy policy).
 - **Desktop layers:** WebView2 is a real window above Compose, which can't draw over it. It stays mounted and is hidden
-  (`readerVisible` in `SharedHonmaniApp`) for every other screen; messages must appear after leaving the book.
+  (`readerVisible` in `SharedHonmaniApp`) for every other screen; a message over an open book stands in the bar above it, in place of the title.
   Hidden, its `SwingPanel` must have size 0: Compose holds it in an opaque panel that otherwise covers the whole window in grey.
   A book opens only after its page has the window's size (`onRegisterAwaitShown`): ttu loses the place if the size changes while it loads.
 - **Desktop keyboard focus** is shared by two windows: closing the lookup gives it back to the page (`NativeWin32Bridge.focus`), or its keys are dead

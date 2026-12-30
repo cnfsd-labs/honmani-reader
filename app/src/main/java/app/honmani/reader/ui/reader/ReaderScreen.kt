@@ -70,7 +70,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.honmani.reader.AppIcon
 import app.honmani.reader.sharedui.ai.AiExplainState
+import app.honmani.reader.sharedui.resources.highlight_removed
+import app.honmani.reader.sharedui.resources.highlight_saved
 import app.honmani.reader.sharedui.resources.reader_only_starred
 import app.honmani.reader.sharedui.resources.review_lookups_starred
 import app.honmani.reader.ui.theme.LocalEInk
@@ -336,6 +339,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     KeepPlayingEffect(container, audio, current.book?.title.orEmpty())
     // Bookmarks and jumps in the open book (reader menu): the list, a bookmark being named, "Back to where you were".
     val jumpSnackbar = remember { SnackbarHostState() }
+    // Said about the page just left: gone once the reader turns on.
+    val doneHere = listOf(Res.string.bookmark_added, Res.string.bookmark_deleted, Res.string.highlight_saved, Res.string.highlight_removed).map { stringResource(it) }
     val jumper = remember(viewModel) { PlaceJumper(viewModel.ttuLibrary, container.progressSync, scope, jumpSnackbar, container.wayBack) }
     // "Open in book" on a saved word: once its book is on screen, a jump to the lookup's place (with "Back to where you were").
     val jumpToLookup = { (bookId, position): Pair<Long, Long> ->
@@ -690,6 +695,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     }
     val pageLook = overlays.readerSettings && !atLibrary && !overlays.allReaderSettings
     LaunchedEffect(overlays.readerSettings) { if (!overlays.readerSettings) overlays.allReaderSettings = false }
+    SideEffect { AppIcon.somethingOpen = !atLibrary || mangaOpen || overlays.reviewShown }
     val appOverlay = overlays.readerSettings || overlays.searchShown || overlays.reviewShown || mangaOpen
     val frame = when {
         atLibrary || (appOverlay && !pageLook) -> null
@@ -764,6 +770,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 },
                 onActivity = tracker::onActivity,
                 onPage = { ttuId, characters, progress ->
+                    if (savedPosition?.let { it.first == ttuId && it.second != characters } == true) {
+                        jumpSnackbar.currentSnackbarData?.takeIf { it.visuals.message in doneHere }?.dismiss()
+                    }
                     savedPosition = ttuId to characters
                     overlays.contentsFrom?.let { (from, total) ->
                         overlays.contentsFrom = null
@@ -1283,7 +1292,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                             val id = container.bookmarkDao.put(added)
                             container.uiSounds.play(UiSound.MARK)
                             jumpSnackbar.currentSnackbarData?.dismiss()
-                            val result = jumpSnackbar.showSnackbar(bookmarkAdded, renameLabel, duration = SnackbarDuration.Long)
+                            val result = jumpSnackbar.showSnackbar(bookmarkAdded, renameLabel, duration = SnackbarDuration.Short)
                             if (result == SnackbarResult.ActionPerformed) {
                                 overlays.bookmarkDraft = BookmarkDraft(added.characters, added.total, added.name, id)
                             }
@@ -1408,8 +1417,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .then(if (bookBottom > 0.dp) Modifier.padding(bottom = bookBottom) else Modifier.navigationBarsPadding())
-                // The first hints speak of the bottom edge: it stays free for the tap they ask for.
-                .padding(bottom = if (turnHint) HINT_ABOVE_EDGE else 0.dp),
+                // The page's foot stays free: it opens the menu, and the first hints speak of it.
+                .padding(bottom = if (turnHint || !atLibrary) HINT_ABOVE_EDGE else 0.dp),
         )
         // Above the home screen's navigation bar.
         if (atLibrary && !mangaOpen) {

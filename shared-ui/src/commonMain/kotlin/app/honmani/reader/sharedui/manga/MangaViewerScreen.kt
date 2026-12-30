@@ -337,7 +337,6 @@ fun MangaViewerScreen(
     val panelByPanel = series?.panelByPanel ?: panelsForAll
     val wholePageFirst by container.mangaShelfSettings.wholePageFirst.collectAsState()
     val edgeTaps by container.mangaShelfSettings.edgeTaps.collectAsState()
-    val edgesTurn = edgeTaps != MangaEdgeTaps.OFF
     val edgesOverText by container.mangaShelfSettings.edgesOverText.collectAsState()
     val stripRoom by container.mangaShelfSettings.stripRoom.collectAsState()
     val stripGaps by container.mangaShelfSettings.stripGaps.collectAsState()
@@ -1167,6 +1166,8 @@ fun MangaViewerScreen(
         if (!cardShown()) turnedFrom[0] = if (stepNow() != step) step else NOWHERE
     }
 
+    fun turnsAt(x: Float, y: Float) = MangaViewerState.edgeTurn(edgeTaps, readingMode, x, y) != null
+
     fun handleTapZone(at: Offset, spot: PageSpot? = null) {
         markActivity()
         takeFocus()
@@ -1385,7 +1386,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = isRtl,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = { showStart() }, onPast = { showEnd() }),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = ::turnsAt, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = { showStart() }, onPast = { showEnd() }),
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
                             ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide, wholeFirst = byPanel && wholePageFirst)
@@ -1399,7 +1400,7 @@ fun MangaViewerScreen(
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = isRtl,
-                                edgesTurn = edgesTurn,
+                                turnsAt = { turnsAt(it.x, it.y) },
                                 edgesOverText = edgesOverText,
                                 fit = fit,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
@@ -1435,7 +1436,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = true,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f), onBefore = { showStart() }, onPast = { showEnd() }),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = ::turnsAt, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f), onBefore = { showStart() }, onPast = { showEnd() }),
                         ) { spreadIdx ->
                             val spread = spreads[spreadIdx]
                             val rightImage = rememberPageBitmap(pageLoader, spread.rightPageIndex)
@@ -1467,7 +1468,7 @@ fun MangaViewerScreen(
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = true,
-                                edgesTurn = edgesTurn,
+                                turnsAt = { turnsAt(it.x, it.y) },
                                 edgesOverText = edgesOverText,
                                 fit = fit,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
@@ -1607,7 +1608,7 @@ fun MangaViewerScreen(
                                 onTap = { if (!turned) latestTapStrip(it) },
                             )
                         }
-                        ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(besidePages).then(swipedOn), edges = edgesTurn && !stripZoom.isZoomed, onEdgeTap = { x, y -> tapStrip(x, y, null) }) { stripModifier ->
+                        ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(besidePages).then(swipedOn), edges = { x, y -> !stripZoom.isZoomed && MangaViewerState.stripTurn(edgeTaps, x, y) != null }, onEdgeTap = { x, y -> tapStrip(x, y, null) }) { stripModifier ->
                         LazyColumn(
                             state = listState,
                             userScrollEnabled = !drawBoxMode,

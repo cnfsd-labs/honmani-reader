@@ -107,6 +107,8 @@ class SettingsIndexTest {
 
     @Test
     fun hiddenSearchWordsFindASettingByAnotherName() {
+        assertTrue(SettingsEntry.ANKI_CUSTOM_NOTE_TYPE in find("lapis"))
+        assertTrue(SettingsEntry.ANKI_CUSTOM_NOTE_TYPE in find("field mapping"))
         assertTrue(SettingsEntry.READER_COLOURS in find("dark"))
         assertTrue(SettingsEntry.PROGRESS_SYNC in find("koreader"))
         assertTrue(SettingsEntry.VOICE_GOOGLE_KEY in find("tts"))

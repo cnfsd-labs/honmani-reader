@@ -235,7 +235,7 @@ internal fun rememberHighlightControls(
                         ),
                     )
                     container.uiSounds.play(UiSound.MARK)
-                    val result = jumpSnackbar.showSnackbar(savedMessage, undoLabel, duration = SnackbarDuration.Long)
+                    val result = jumpSnackbar.showSnackbar(savedMessage, undoLabel, duration = SnackbarDuration.Short)
                     if (result == SnackbarResult.ActionPerformed) container.highlightDao.undoSave(saved)
                 }
             }

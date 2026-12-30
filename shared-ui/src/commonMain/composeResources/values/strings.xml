@@ -461,6 +461,7 @@
     <string name="search_words_low_panel">height size small half compact lower popup dictionary</string>
     <string name="search_words_pitch">accent pitch drop downstep</string>
     <string name="search_words_anki_cards">ankidroid flashcards srs export apkg deck</string>
+    <string name="search_words_note_type">fields field mapping lapis jpmn senren card template yomitan</string>
     <string name="search_words_deck">ankidroid</string>
     <string name="search_words_google_key">cloud tts text to speech api voice</string>
     <string name="search_words_card_audio">tts speech voice google cloud</string>

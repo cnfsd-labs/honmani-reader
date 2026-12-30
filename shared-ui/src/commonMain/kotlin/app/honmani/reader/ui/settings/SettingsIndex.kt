@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.settings
 
+import app.honmani.reader.sharedui.resources.search_words_note_type
 import app.honmani.reader.sharedui.resources.search_words_retires
 import app.honmani.reader.sharedui.resources.review_settings_retires_details
 import app.honmani.reader.sharedui.resources.review_settings_retires
@@ -627,7 +628,7 @@ enum class SettingsEntry(
     ANKI_CONNECT(SettingsPage.ANKI, Res.string.anki_connect_title, Res.string.anki_connect_details),
     ANKI_DECK(SettingsPage.ANKI, Res.string.anki_deck, Res.string.anki_deck_details, keywords = Res.string.search_words_deck),
     ANKI_CARD_TYPE(SettingsPage.ANKI, Res.string.card_style, Res.string.card_style_summary),
-    ANKI_CUSTOM_NOTE_TYPE(SettingsPage.ANKI, Res.string.custom_note_type),
+    ANKI_CUSTOM_NOTE_TYPE(SettingsPage.ANKI, Res.string.custom_note_type, keywords = Res.string.search_words_note_type),
     ANKI_TAGS(SettingsPage.ANKI, Res.string.anki_tags, Res.string.anki_tags_details, keywords = Res.string.search_words_anki_tags),
     ANKI_BOOK_TAG(SettingsPage.ANKI, Res.string.anki_book_tag, Res.string.anki_book_tag_details),
     ANKI_SENTENCE_ENDS(SettingsPage.ANKI, Res.string.sentence_ends),
