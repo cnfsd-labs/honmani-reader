@@ -69,6 +69,8 @@ data class MangaSeries(
     val panelByPanel: Boolean? = null,
     /** The reader's own shelves it is on; null as long as nothing was chosen, here or in Mihon. */
     val categories: List<String>? = null,
+    /** Off the shelf by the reader's wish; its files stay, and the search still finds it. */
+    val hidden: Boolean = false,
     /** When its first chapter was found on this device; 0: before this was kept. */
     val addedAt: Long = 0L,
     val updatedAt: Long = 0L,
@@ -150,6 +152,8 @@ class MangaLibraryStore(
     dataDir: File,
     private val ocrCache: MangaOcrCache? = null,
     private val now: () -> Long = System::currentTimeMillis,
+    /** How a series not seen before is read. */
+    private val newSeriesMode: () -> MangaReadingMode = { MangaReadingMode.RTL_PAGED },
 ) {
     val storeFile: File = File(dataDir, STORE_FILE_NAME)
 
@@ -270,6 +274,7 @@ class MangaLibraryStore(
             seriesMap[targetSeriesId] = (matchedSeries ?: MangaSeries(
                 seriesId = targetSeriesId,
                 title = scannedSeries.title,
+                readingMode = newSeriesMode(),
             )).copy(
                 altTitles = mergedAlts,
                 sourceName = scannedSeries.sourceName ?: matchedSeries?.sourceName,
@@ -369,6 +374,7 @@ class MangaLibraryStore(
             seriesMap[seriesId] = (existingSeries ?: MangaSeries(
                 seriesId = seriesId,
                 title = effectiveSeriesTitle,
+                readingMode = newSeriesMode(),
             )).copy(
                 altTitles = mergeAltTitles(
                     title = existingSeries?.title ?: effectiveSeriesTitle,
@@ -649,6 +655,17 @@ class MangaLibraryStore(
         }
     }
 
+    /** Takes the series off the shelf, or puts it back. */
+    fun setHidden(seriesIds: Collection<String>, hidden: Boolean) {
+        changing {
+            for (id in seriesIds) {
+                val existing = seriesMap[id] ?: continue
+                if (existing.hidden != hidden) seriesMap[id] = existing.copy(hidden = hidden, updatedAt = now())
+            }
+            publishLocked()
+        }
+    }
+
     /** Puts the series on the reader's own shelves [categories], and on no others. */
     fun setCategories(seriesId: String, categories: List<String>) {
         changing {
@@ -867,7 +884,9 @@ class MangaLibraryStore(
                 series.highestChapterRead != null ||
                 series.lastReadAt > 0L ||
                 series.readingMode != MangaReadingMode.RTL_PAGED ||
-                series.categories != null
+                series.categories != null ||
+                // Whatever was changed, also back to as it was: another device may still have the old state.
+                series.updatedAt > 0L
             if (!hasSeriesState) return@mapNotNull null
             BackupMangaSeries(
                 seriesId = series.seriesId,
@@ -877,6 +896,7 @@ class MangaLibraryStore(
                 highestChapterRead = series.highestChapterRead,
                 readingMode = series.readingMode.name,
                 categories = series.categories,
+                hidden = series.hidden,
                 lastReadMs = series.lastReadAt,
                 updatedMs = series.updatedAt,
                 chapters = progressChapters,
@@ -923,6 +943,7 @@ class MangaLibraryStore(
                     lastReadAt = incLastRead,
                     readingMode = parsedMode ?: MangaReadingMode.RTL_PAGED,
                     categories = incSeries.categories?.let(::cleanCategories),
+                    hidden = incSeries.hidden == true,
                     updatedAt = incUpdated,
                 )
             } else {
@@ -934,6 +955,7 @@ class MangaLibraryStore(
                     readingMode = if (parsedMode != null && incUpdated > existingSeries.updatedAt) parsedMode else existingSeries.readingMode,
                     categories = incSeries.categories?.takeIf { existingSeries.categories == null || incUpdated > existingSeries.updatedAt }
                         ?.let(::cleanCategories) ?: existingSeries.categories,
+                    hidden = incSeries.hidden?.takeIf { incUpdated > existingSeries.updatedAt } ?: existingSeries.hidden,
                     updatedAt = maxOf(existingSeries.updatedAt, incUpdated),
                 )
             }

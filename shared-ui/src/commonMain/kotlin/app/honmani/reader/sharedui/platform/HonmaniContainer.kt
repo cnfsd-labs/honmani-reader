@@ -1324,7 +1324,7 @@ abstract class HonmaniContainer {
     val mangaPictures: MangaPictures by lazy { MangaPictures(this, MangaPictureStore(File(noBackupDir, "manga-pictures"))) }
 
     val mangaLibraryStore: MangaLibraryStore by lazy {
-        MangaLibraryStore(filesDir, mangaOcrCache)
+        MangaLibraryStore(filesDir, mangaOcrCache, newSeriesMode = { mangaShelfSettings.newSeriesMode.value })
     }
 
     private val ndlFallbackLock = ReentrantLock()

@@ -53,8 +53,10 @@ import app.honmani.reader.sharedui.resources.manga_cover_failed
 import app.honmani.reader.sharedui.resources.manga_cover_reset
 import app.honmani.reader.sharedui.resources.manga_difficulty_none
 import app.honmani.reader.sharedui.resources.manga_difficulty_pages
+import app.honmani.reader.sharedui.resources.manga_hide
 import app.honmani.reader.sharedui.resources.manga_page_of
 import app.honmani.reader.sharedui.resources.manga_select_multiple
+import app.honmani.reader.sharedui.resources.manga_unhide
 import app.honmani.reader.sharedui.resources.stats_book_time
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
@@ -82,6 +84,8 @@ internal fun MangaSeriesSheet(
     onChapters: () -> Unit,
     /** Starts selecting several, with this one. */
     onSelect: () -> Unit,
+    /** Takes it off the shelf, or puts it back. */
+    onHide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val container = LocalHonmaniContainer.current
@@ -171,6 +175,9 @@ internal fun MangaSeriesSheet(
             }
             Column {
                 TextButton(onClick = onSelect) { Text(stringResource(Res.string.manga_select_multiple)) }
+                if (entry.onDevice) {
+                    TextButton(onClick = onHide) { Text(stringResource(if (series.hidden) Res.string.manga_unhide else Res.string.manga_hide)) }
+                }
                 TextButton(onClick = ::chooseCover) { Text(stringResource(Res.string.manga_cover_choose)) }
                 if (replacedCover) TextButton(onClick = ::resetCover) { Text(stringResource(Res.string.manga_cover_reset)) }
                 if (coverFailed) Text(stringResource(Res.string.manga_cover_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

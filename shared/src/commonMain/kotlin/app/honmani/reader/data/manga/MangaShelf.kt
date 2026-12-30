@@ -2,6 +2,7 @@ package app.honmani.reader.data.manga
 
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.lookup.JapaneseText
+import app.honmani.reader.lookup.Romaji
 import app.honmani.reader.platform.KeyValueStore
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,10 +98,13 @@ object MangaShelf {
             .mapNotNull { chapter -> series[chapter.seriesId]?.let { MangaRead(it, chapter) } }
     }
 
-    /** By title or another title, whatever the case, the spaces and hiragana or katakana. */
+    /** By title or another title, whatever the case, the spaces and hiragana or katakana; kana also in Latin letters (burakku). */
     fun matches(series: MangaSeries, query: String): Boolean {
         val wanted = normalize(query)
-        return wanted.isEmpty() || (series.altTitles + series.title).any { wanted in normalize(it) }
+        val titles = series.altTitles + series.title
+        if (wanted.isEmpty() || titles.any { wanted in normalize(it) }) return true
+        val romaji = if (Romaji.isRomaji(query)) Romaji.loose(query) else ""
+        return romaji.isNotEmpty() && titles.any { romaji in Romaji.loose(Romaji.fromKana(it)) }
     }
 
     /** A chapter to read pages of, from its start until [pages] of it are read. */
@@ -133,7 +137,7 @@ object MangaShelf {
     /** The unread chapters of each series on the device in reading order, and whether it is begun: those first, the last read before the others. */
     private fun unreadNext(library: MangaLibrarySnapshot): List<Pair<Boolean, List<MangaChapter>>> {
         val chapters = library.chapters.groupBy { it.seriesId }
-        return entries(library).filter { it.onDevice }.sortedByDescending { it.series.lastReadAt }.map { entry ->
+        return entries(library).filter { it.onDevice && !it.series.hidden }.sortedByDescending { it.series.lastReadAt }.map { entry ->
             val started = entry.status != MangaSeriesStatus.NOT_STARTED
             val unread = chapters[entry.series.seriesId].orEmpty()
                 .filter { it.isDownloaded && it.status != MangaReadStatus.COMPLETED }
@@ -596,6 +600,27 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         _dismissedContinue.value = key
     }
 
+    /** The offer to download the text recognition, over a page: once closed it stays away; the bar below still says it. */
+    private val _recognitionOffered = MutableStateFlow(store.getBoolean(KEY_RECOGNITION_OFFERED, false))
+    val recognitionOffered: StateFlow<Boolean> = _recognitionOffered.asStateFlow()
+
+    fun dismissRecognitionOffer() {
+        store.edit { putBoolean(KEY_RECOGNITION_OFFERED, true) }
+        _recognitionOffered.value = true
+    }
+
+    private val _newSeriesMode = MutableStateFlow(
+        MangaReadingMode.entries.firstOrNull { it.name == store.getString(KEY_NEW_SERIES_MODE, null) } ?: MangaReadingMode.RTL_PAGED,
+    )
+
+    /** How manga added from now on are read; each can be changed by itself. */
+    val newSeriesMode: StateFlow<MangaReadingMode> = _newSeriesMode.asStateFlow()
+
+    fun setNewSeriesMode(mode: MangaReadingMode) {
+        store.edit { putString(KEY_NEW_SERIES_MODE, mode.name) }
+        _newSeriesMode.value = mode
+    }
+
     fun dismissBackupHint() {
         store.edit { putBoolean(KEY_BACKUP_HINT, true) }
         _backupHintDismissed.value = true
@@ -636,6 +661,8 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_PAGE_NUMBER = "manga_page_number"
         const val KEY_PAIR_WIDE = "manga_pair_only_wide"
         const val KEY_NEWEST_FIRST = "manga_chapters_newest_first"
+        const val KEY_RECOGNITION_OFFERED = "manga_recognition_offered"
+        const val KEY_NEW_SERIES_MODE = "manga_new_series_mode"
         const val KEY_BACKUP_HINT = "manga_backup_hint_dismissed"
     }
 }

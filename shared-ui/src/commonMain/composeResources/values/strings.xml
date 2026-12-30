@@ -3126,6 +3126,20 @@
         <item quantity="one">%1$d manga no longer on this device</item>
         <item quantity="other">%1$d manga no longer on this device</item>
     </plurals>
+    <plurals name="manga_hidden">
+        <item quantity="one">%1$d hidden manga</item>
+        <item quantity="other">%1$d hidden manga</item>
+    </plurals>
+    <plurals name="manga_hidden_done">
+        <item quantity="one">Hidden; the files stay</item>
+        <item quantity="other">%1$d hidden; the files stay</item>
+    </plurals>
+    <plurals name="manga_unhidden_done">
+        <item quantity="one">Back on the shelf</item>
+        <item quantity="other">%1$d back on the shelf</item>
+    </plurals>
+    <string name="manga_hide">Hide from the shelf</string>
+    <string name="manga_unhide">Put back on the shelf</string>
     <string name="manga_not_on_device_title">No longer on this device</string>
     <string name="manga_cover_choose">Choose cover picture</string>
     <string name="manga_cover_reset">Use the original cover</string>
@@ -3228,6 +3242,7 @@
     <string name="manga_mode_spread">Two pages, right to left</string>
     <string name="manga_mode_continuous">Continuous, downwards</string>
     <string name="manga_mode_snap">Page by page, downwards</string>
+    <string name="manga_mode_for_new">Also for manga added later</string>
     <string name="manga_mode_rtl_short">Right to left</string>
     <string name="manga_mode_ltr_short">Left to right</string>
     <string name="manga_mode_spread_short">Two pages</string>

@@ -56,6 +56,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.sharedui.resources.manga_mode_for_new
 import app.honmani.reader.ui.MessageHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -386,6 +388,7 @@ fun MangaSeriesScreen(
                                         },
                                     )
                                 }
+                                NewSeriesModeItem(series.readingMode) { showModeMenu = false }
                             }
                         }
                     }
@@ -1034,4 +1037,22 @@ internal fun selectedUpTo(listed: List<String>, selected: Set<String>, key: Stri
     val nearest = listed.indices.filter { listed[it] in selected }.minByOrNull { kotlin.math.abs(it - at) }
     if (at < 0 || nearest == null) return selected + key
     return selected + listed.subList(minOf(at, nearest), maxOf(at, nearest) + 1)
+}
+
+/** In a menu of reading directions: whether manga added from now on begin with this one, [mode], too. Not said where nothing would change. */
+@Composable
+internal fun NewSeriesModeItem(mode: MangaReadingMode, onDone: () -> Unit) {
+    val settings = LocalHonmaniContainer.current.mangaShelfSettings
+    val standard by settings.newSeriesMode.collectAsStateWithLifecycle()
+    if (mode == standard && mode == MangaReadingMode.RTL_PAGED) return
+    HorizontalDivider()
+    DropdownMenuItem(
+        text = { Text(stringResource(Res.string.manga_mode_for_new)) },
+        trailingIcon = if (mode == standard) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }) else null,
+        modifier = Modifier.semantics { selected = mode == standard },
+        onClick = {
+            onDone()
+            settings.setNewSeriesMode(if (mode == standard) MangaReadingMode.RTL_PAGED else mode)
+        },
+    )
 }

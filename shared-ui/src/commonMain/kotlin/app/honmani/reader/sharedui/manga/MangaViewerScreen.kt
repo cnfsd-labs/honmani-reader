@@ -134,6 +134,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.honmani.reader.data.manga.MangaBackground
 import app.honmani.reader.data.manga.MangaBox
@@ -504,7 +505,7 @@ fun MangaViewerScreen(
     var showFind by rememberSaveable { mutableStateOf(false) }
     var heldPage by remember(seriesId, chapterKey) { mutableStateOf<PageSpot?>(null) }
     var shiftHeld by remember { mutableStateOf(false) }
-    var modelHintDismissed by rememberSaveable { mutableStateOf(false) }
+    val modelHintDismissed by container.mangaShelfSettings.recognitionOffered.collectAsStateWithLifecycle()
     // The page that downloads the models, over the chapter.
     var showModels by rememberSaveable { mutableStateOf(false) }
     var scanningRegion by remember { mutableStateOf(false) }
@@ -1836,6 +1837,7 @@ fun MangaViewerScreen(
                                     },
                                 )
                             }
+                            NewSeriesModeItem(chosenMode) { showModeMenu = false }
                             // Two pages side by side or a strip have no panel to stay on.
                             if (chosenMode != MangaReadingMode.DOUBLE_SPREAD && chosenMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
                                 HorizontalDivider()
@@ -1928,7 +1930,7 @@ fun MangaViewerScreen(
                             TextButton(onClick = container.mangaOcrModelDownload::start) { Text(stringResource(Res.string.manga_models_get)) }
                         }
                         IconButton(
-                            onClick = { modelHintDismissed = true },
+                            onClick = container.mangaShelfSettings::dismissRecognitionOffer,
                             modifier = Modifier.size(28.dp),
                         ) {
                             Icon(

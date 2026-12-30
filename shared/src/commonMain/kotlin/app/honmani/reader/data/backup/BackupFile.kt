@@ -334,6 +334,8 @@ data class BackupMangaSeries(
     val lastReadMs: Long = 0,
     val updatedMs: Long = 0,
     val categories: List<String>? = null,
+    /** Null: from a version that could not hide any. */
+    val hidden: Boolean? = null,
     val chapters: List<BackupMangaChapter> = emptyList(),
 )
 

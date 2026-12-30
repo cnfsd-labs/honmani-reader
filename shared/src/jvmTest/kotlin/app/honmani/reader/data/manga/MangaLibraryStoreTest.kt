@@ -562,6 +562,41 @@ class MangaLibraryStoreTest {
     }
 
     @Test
+    fun aHiddenSeriesStaysHiddenAndTheLastChangeTravels() {
+        var clock = 1_000L
+        val dir = tempFolder.newFolder("hidden")
+        val (store, id) = storeWithChapters(dir) { clock }
+        val (other, _) = storeWithChapters(tempFolder.newFolder("hidden-other")) { clock }
+        clock = 2_000L
+        store.setHidden(listOf(id, "unknown"), hidden = true)
+        assertEquals(true, MangaLibraryStore(dir).seriesById(id)?.hidden)
+        assertEquals(emptyList<MangaChapter>(), MangaShelf.toReadAhead(store.state.value))
+        other.mergeProgress(store.exportProgress())
+        assertEquals(true, other.seriesById(id)?.hidden)
+        // From a version that knew no hidden ones: nothing is said about it.
+        clock = 3_000L
+        other.mergeProgress(store.exportProgress().map { it.copy(hidden = null, updatedMs = 9_000L) })
+        assertEquals(true, other.seriesById(id)?.hidden)
+        clock = 10_000L
+        store.setHidden(listOf(id), hidden = false)
+        other.mergeProgress(store.exportProgress())
+        assertEquals(false, other.seriesById(id)?.hidden)
+    }
+
+    @Test
+    fun onlyNewSeriesBeginWithTheChosenDirection() {
+        var mode = MangaReadingMode.RTL_PAGED
+        val store = MangaLibraryStore(tempFolder.newFolder("mode"), newSeriesMode = { mode })
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1))))
+        mode = MangaReadingMode.CONTINUOUS_VERTICAL
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1), chapter(2))))
+        store.applyScan(sampleScan(folder.id, "Webtoon", listOf(chapter(1))))
+        assertEquals(MangaReadingMode.RTL_PAGED, store.seriesById(MangaSeriesId.of("Yotsuba"))?.readingMode)
+        assertEquals(MangaReadingMode.CONTINUOUS_VERTICAL, store.seriesById(MangaSeriesId.of("Webtoon"))?.readingMode)
+    }
+
+    @Test
     fun severalSeriesGetACategoryAndKeepTheirOthers() {
         val (store, id) = storeWithChapters(tempFolder.newFolder("shelves")) { 1_000L }
         store.setCategories(id, listOf("Now", "Funny"))

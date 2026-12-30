@@ -63,6 +63,9 @@ class MangaShelfTest {
         assertTrue(MangaShelf.matches(manga, "ヨツバ"))
         assertTrue(MangaShelf.matches(manga, "YOTSUBATO"))
         assertFalse(MangaShelf.matches(manga, "naruto"))
+        // Kana in Latin letters, too.
+        assertTrue(MangaShelf.matches(series("ブラックジャックによろしく"), "burakku"))
+        assertFalse(MangaShelf.matches(series("ブラックジャックによろしく"), "naruto"))
     }
 
     @Test

@@ -122,16 +122,21 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_clear_selection
 import app.honmani.reader.sharedui.resources.action_close
 import app.honmani.reader.sharedui.resources.action_dismiss
+import app.honmani.reader.sharedui.resources.action_hide_book
 import app.honmani.reader.sharedui.resources.action_search
 import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.action_unhide_book
 import app.honmani.reader.sharedui.resources.ic_folder
+import app.honmani.reader.sharedui.resources.ic_hidden
 import app.honmani.reader.sharedui.resources.ic_history
 import app.honmani.reader.sharedui.resources.ic_not_started
 import app.honmani.reader.sharedui.resources.ic_select_all
+import app.honmani.reader.sharedui.resources.ic_visible
 import app.honmani.reader.sharedui.resources.library_book_not_selected
 import app.honmani.reader.sharedui.resources.library_book_selected
 import app.honmani.reader.sharedui.resources.library_continue_reading
 import app.honmani.reader.sharedui.resources.library_filter_finished
+import app.honmani.reader.sharedui.resources.library_hidden_shelf
 import app.honmani.reader.sharedui.resources.library_select_toggle
 import app.honmani.reader.sharedui.resources.library_selected
 import app.honmani.reader.sharedui.resources.library_selection_details
@@ -153,6 +158,8 @@ import app.honmani.reader.sharedui.resources.manga_empty_no_dictionary
 import app.honmani.reader.sharedui.resources.manga_empty_title
 import app.honmani.reader.sharedui.resources.manga_fetching
 import app.honmani.reader.sharedui.resources.manga_folder_choose
+import app.honmani.reader.sharedui.resources.manga_hidden
+import app.honmani.reader.sharedui.resources.manga_hidden_done
 import app.honmani.reader.sharedui.resources.manga_history
 import app.honmani.reader.sharedui.resources.manga_import_failed
 import app.honmani.reader.sharedui.resources.manga_import_file
@@ -190,6 +197,7 @@ import app.honmani.reader.sharedui.resources.manga_to_mihon_nothing
 import app.honmani.reader.sharedui.resources.manga_to_mihon_unreadable
 import app.honmani.reader.sharedui.resources.manga_tracking_offer
 import app.honmani.reader.sharedui.resources.manga_tracking_offer_accept
+import app.honmani.reader.sharedui.resources.manga_unhidden_done
 import app.honmani.reader.sharedui.resources.sort_easiest
 import app.honmani.reader.sharedui.resources.sort_hardest
 import app.honmani.reader.sharedui.resources.sort_title
@@ -311,6 +319,7 @@ fun MangaShelfScreen(
     val coverSize by container.appearanceSettings.coverSize.collectAsStateWithLifecycle()
     val hideFinished by container.appearanceSettings.hideFinished.collectAsStateWithLifecycle()
     var gone by rememberSaveable { mutableStateOf(false) }
+    var hiddenOnly by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -325,21 +334,27 @@ fun MangaShelfScreen(
     val skill by remember { container.skillTracker.estimate.map { it.current }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     fun difficulty(seriesId: String): Int? = grades[seriesId]?.difficulty?.score?.takeIf { it > 0 }
     val entries = remember(library) { MangaShelf.entries(library) }
-    val onDevice = remember(entries) { entries.filter { it.onDevice } }
-    val goneCount = entries.size - onDevice.size
+    val onDevice = remember(entries) { entries.filter { it.onDevice && !it.series.hidden } }
+    val hidden = remember(entries) { entries.filter { it.onDevice && it.series.hidden } }
+    val goneCount = entries.size - onDevice.size - hidden.size
     // Also once everything was deleted: what was read then waits behind its own link.
-    val bare = onDevice.isEmpty() && !gone
+    val bare = onDevice.isEmpty() && hidden.isEmpty() && !gone
     val categories = remember(onDevice) { MangaShelf.categories(onDevice) }
     val hasHistory = remember(library) { MangaShelf.history(library).isNotEmpty() }
     // Renamed or taken away, also by another device.
     LaunchedEffect(categories) { if (category !in categories) category = null }
-    val within = category?.takeIf { !gone && query.isBlank() }
+    val within = category?.takeIf { !gone && !hiddenOnly && query.isBlank() }
     // As on the book shelf: a search looks at every series.
-    val leaveOut = hideFinished && !gone && filter == null && query.isBlank()
+    val leaveOut = hideFinished && !gone && !hiddenOnly && filter == null && query.isBlank()
     fun inCategory(entry: MangaShelfEntry) = within == null || within in entry.series.categories.orEmpty()
     val finishedLeftOut = if (leaveOut) onDevice.count { it.status == MangaSeriesStatus.FINISHED && inCategory(it) } else 0
-    val shown = remember(entries, grades, sort, filter, gone, query, leaveOut, within) {
-        val shelf = if (gone) entries.filter { !it.onDevice } else onDevice
+    val shown = remember(entries, grades, sort, filter, gone, hiddenOnly, query, leaveOut, within) {
+        val shelf = when {
+            gone -> entries.filter { !it.onDevice }
+            hiddenOnly -> hidden
+            query.isNotBlank() -> onDevice + hidden
+            else -> onDevice
+        }
         MangaShelf.sorted(shelf, sort, ::difficulty)
             .filter { inCategory(it) && (filter == null || it.status.reading() == filter) && !(leaveOut && it.status == MangaSeriesStatus.FINISHED) && MangaShelf.matches(it.series, query) }
     }
@@ -363,6 +378,17 @@ fun MangaShelfScreen(
         }
     }
 
+    fun setHidden(ids: List<String>, hide: Boolean) {
+        chosen = emptyList()
+        libraryScope.launch {
+            withContext(Dispatchers.IO) { store.setHidden(ids, hide) }
+            val text = getPluralString(if (hide) Res.plurals.manga_hidden_done else Res.plurals.manga_unhidden_done, ids.size, ids.size)
+            if (messages.showSnackbar(text, getString(Res.string.action_undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                withContext(Dispatchers.IO) { store.setHidden(ids, !hide) }
+            }
+        }
+    }
+
     LaunchedEffect(folders) { folders.scanOnce() }
     LaunchedEffect(container) {
         container.mangaServers.arrived.collect { messages.showSnackbar(getPluralString(Res.plurals.manga_new_chapters, it, it)) }
@@ -371,10 +397,11 @@ fun MangaShelfScreen(
     LaunchedEffect(modelsInstalled) { container.mangaReadAhead.wake() }
     // The last one gone has come back: its page would be empty.
     LaunchedEffect(goneCount) { if (goneCount == 0) gone = false }
+    LaunchedEffect(hidden.size) { if (hidden.isEmpty()) hiddenOnly = false }
     // A new order or filter starts at the top; coming back to this page keeps the place.
-    var shownOrder by rememberSaveable { mutableStateOf(listOf(sort, filter, gone, category).joinToString()) }
-    LaunchedEffect(sort, filter, gone, category) {
-        val order = listOf(sort, filter, gone, category).joinToString()
+    var shownOrder by rememberSaveable { mutableStateOf(listOf(sort, filter, gone, hiddenOnly, category).joinToString()) }
+    LaunchedEffect(sort, filter, gone, hiddenOnly, category) {
+        val order = listOf(sort, filter, gone, hiddenOnly, category).joinToString()
         if (order != shownOrder) {
             gridState.scrollToItem(0)
             shownOrder = order
@@ -392,11 +419,19 @@ fun MangaShelfScreen(
         gone = true
     }
 
+    fun openHidden() {
+        filter = null
+        hiddenOnly = true
+    }
+
     fun endSearch() {
         searching = false
         query = ""
     }
-    PlatformBackHandler(enabled = gone && !searching) { gone = false }
+    PlatformBackHandler(enabled = (gone || hiddenOnly) && !searching) {
+        gone = false
+        hiddenOnly = false
+    }
     PlatformBackHandler(enabled = searching) { endSearch() }
     PlatformBackHandler(enabled = selecting) { chosen = emptyList() }
     LaunchedEffect(searching) { onSearching(searching) }
@@ -459,11 +494,13 @@ fun MangaShelfScreen(
                 onCategories = { shelving = true },
                 onRead = { mark(MangaReadStatus.COMPLETED) },
                 onUnread = { mark(MangaReadStatus.UNREAD) },
+                unhides = hiddenOnly,
+                onHide = { setHidden(selected, hide = !hiddenOnly) },
             )
         } else if (searching) {
             ToolbarSearchField(query, stringResource(Res.string.manga_search_hint), onSearch = { query = it }, onEndSearch = ::endSearch)
         } else if (!bare) {
-            if (categories.isNotEmpty() && !gone) {
+            if (categories.isNotEmpty() && !gone && !hiddenOnly) {
                 CategoryRow(
                     categories, category, onChoose = { category = it },
                     // Writes the whole library file.
@@ -478,11 +515,14 @@ fun MangaShelfScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Box(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                    if (gone) {
+                    if (gone || hiddenOnly) {
                         FilterChip(
                             selected = true,
-                            onClick = { gone = false },
-                            label = { Text(stringResource(Res.string.manga_not_on_device_title)) },
+                            onClick = {
+                                gone = false
+                                hiddenOnly = false
+                            },
+                            label = { Text(if (gone) stringResource(Res.string.manga_not_on_device_title) else stringResource(Res.string.library_hidden_shelf, hidden.size)) },
                             trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close), modifier = Modifier.size(18.dp)) },
                         )
                     } else {
@@ -680,7 +720,8 @@ fun MangaShelfScreen(
                             ) { Text(stringResource(Res.string.manga_show_all)) }
                         }
                         if (finishedLeftOut > 0) FinishedLink(finishedLeftOut) { filter = ReadingStatus.FINISHED }
-                        if (goneCount > 0 && !gone) GoneLink(goneCount) { openGone() }
+                        if (hidden.isNotEmpty() && !hiddenOnly && !gone) HiddenLink(hidden.size, ::openHidden)
+                        if (goneCount > 0 && !gone && !hiddenOnly) GoneLink(goneCount) { openGone() }
                     }
                     else -> LazyVerticalGrid(
                         columns = if (asList) ListColumns else CoverColumns(coverSize),
@@ -717,7 +758,10 @@ fun MangaShelfScreen(
                         if (inMihon != null) {
                             item(key = "mihon", span = { GridItemSpan(maxLineSpan) }) { inMihon() }
                         }
-                        if (goneCount > 0 && !gone && !searching) {
+                        if (hidden.isNotEmpty() && !hiddenOnly && !gone && !searching) {
+                            item(key = "hidden", span = { GridItemSpan(maxLineSpan) }) { HiddenLink(hidden.size, ::openHidden) }
+                        }
+                        if (goneCount > 0 && !gone && !hiddenOnly && !searching) {
                             item(key = "gone", span = { GridItemSpan(maxLineSpan) }) { GoneLink(goneCount) { openGone() } }
                         }
                     }
@@ -837,6 +881,10 @@ fun MangaShelfScreen(
                 detailsFor = null
                 chosen = listOf(entry.series.seriesId)
             },
+            onHide = {
+                detailsFor = null
+                setHidden(listOf(entry.series.seriesId), hide = !entry.series.hidden)
+            },
             onDismiss = { detailsFor = null },
         )
     }
@@ -852,6 +900,9 @@ private fun SeriesSelectionBar(
     onCategories: () -> Unit,
     onRead: () -> Unit,
     onUnread: () -> Unit,
+    /** These are hidden ones, to put back. */
+    unhides: Boolean,
+    onHide: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -871,6 +922,7 @@ private fun SeriesSelectionBar(
         )
         BarButton(Res.string.manga_select_all_shown, painterResource(Res.drawable.ic_select_all), onSelectAll, enabled = !allSelected)
         BarButton(Res.string.manga_categories, painterResource(Res.drawable.ic_folder), onCategories)
+        BarButton(if (unhides) Res.string.action_unhide_book else Res.string.action_hide_book, painterResource(if (unhides) Res.drawable.ic_visible else Res.drawable.ic_hidden), onHide)
         BarButton(Res.string.manga_mark_unread, painterResource(Res.drawable.ic_not_started), onUnread)
         BarButton(Res.string.manga_mark_read, rememberVectorPainter(Icons.Filled.CheckCircle), onRead)
     }
@@ -935,7 +987,14 @@ private fun Notice(title: String?, message: String, action: String, onAction: ()
 }
 
 @Composable
-private fun GoneLink(count: Int, onShow: () -> Unit) {
+private fun GoneLink(count: Int, onShow: () -> Unit) = ShelfLink(pluralStringResource(Res.plurals.manga_not_on_device, count, count), onShow)
+
+/** The way to the series the reader took off the shelf. */
+@Composable
+private fun HiddenLink(count: Int, onShow: () -> Unit) = ShelfLink(pluralStringResource(Res.plurals.manga_hidden, count, count), onShow)
+
+@Composable
+private fun ShelfLink(text: String, onShow: () -> Unit) {
     Surface(
         onClick = onShow,
         shape = RoundedCornerShape(12.dp),
@@ -944,7 +1003,7 @@ private fun GoneLink(count: Int, onShow: () -> Unit) {
         modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp)) {
-            Text(pluralStringResource(Res.plurals.manga_not_on_device, count, count), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
