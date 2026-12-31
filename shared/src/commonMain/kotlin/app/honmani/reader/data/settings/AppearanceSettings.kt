@@ -115,6 +115,13 @@ fun nearestAccent(hue: Float): Accent = RandomAccent.CHOICES.filter { it != Acce
     minOf(apart, 360f - apart)
 }
 
+/** The named accent closest to an ARGB [color], as the system takes it from the wallpaper; a nearly grey one gets [Accent.SLATE]. */
+fun nearestAccentTo(color: Long): Accent {
+    val parts = listOf(color shr 16 and 0xFF, color shr 8 and 0xFF, color and 0xFF)
+    val grey = parts.max() - parts.min() < parts.max() * GREY_SATURATION
+    return if (grey) Accent.SLATE else nearestAccent(hueOf(color))
+}
+
 /** The hue of an ARGB [color] in degrees. */
 private fun hueOf(color: Long): Float {
     val r = (color shr 16 and 0xFF) / 255f
@@ -131,6 +138,7 @@ private fun hueOf(color: Long): Float {
     return (sixth * 60f + 360f) % 360f
 }
 
+private const val GREY_SATURATION = 0.15f
 private const val CUSTOM_SATURATION = 0.8f
 private const val CUSTOM_LIGHTNESS = 0.62f
 
@@ -342,9 +350,10 @@ class AppearanceSettings(
         devicePreferences.edit { putBoolean(KEY_ACCENT_ICON, on) }
     }
 
-    /** The colour of the app's icon now; the colours of the system have none of their own. */
-    fun iconAccent(): Accent = when {
-        !_accentIcon.value || _accent.value == Accent.SYSTEM -> Accent.DEFAULT
+    /** The colour of the app's icon now, always that of the books. [system]: the system's own accent (ARGB), null if it has none. */
+    fun iconAccent(system: Long?): Accent = when {
+        !_accentIcon.value -> Accent.DEFAULT
+        _accent.value == Accent.SYSTEM -> system?.let(::nearestAccentTo) ?: Accent.DEFAULT
         _accent.value == Accent.CUSTOM -> nearestAccent(_customHue.value)
         else -> _accent.value
     }

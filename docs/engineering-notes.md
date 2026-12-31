@@ -51,7 +51,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   sonification stream is muted by ringer silent/vibrate); haptics follow the system setting
   (rules in `ui/theme/Haptics.kt`: one pulse per moment, also when animations are off).
 - **Wide windows** (`LayoutMode.Expanded`): the shelf's buttons stand on top, tabs keep a normal width; on a phone everything is in thumb reach.
-- **App icon in the accent colour** (`AppIcon`, off by default): one manifest alias per colour over `HonmaniActivity`; `.MainActivity` stays the purple one's name.
+- **App icon in the accent colour** (`AppIcon`, off by default): one manifest alias per colour over `HonmaniActivity`; `.MainActivity` stays the purple one's name. It follows the books' accent, never the manga one; wallpaper colours take the nearest icon.
   Switching an alias off closes the screens started from it, so the icon waits while a book, manga or review is open.
 - **Manga's own accent** (off by default): `HonmaniAppTheme` shows it while manga is read or the library was left on its manga
   side. The book page takes its colours from `LocalBookColors`, never the theme's. The fade

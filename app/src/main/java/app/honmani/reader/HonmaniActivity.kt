@@ -134,7 +134,7 @@ class HonmaniActivity : ComponentActivity() {
             val app = applicationContext
             container.applicationScope.launch(Dispatchers.IO) {
                 try {
-                    if (AppIcon.show(app, container.appearanceSettings.iconAccent())) {
+                    if (AppIcon.show(app, container.appearanceSettings.iconAccent(AppIcon.systemAccent(app)))) {
                         // They hang on the entry that was just switched off.
                         addSearchShortcut(app)
                         addReviewShortcut(app)

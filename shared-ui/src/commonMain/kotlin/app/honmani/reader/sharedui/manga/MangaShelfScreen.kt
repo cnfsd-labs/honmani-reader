@@ -221,6 +221,7 @@ import app.honmani.reader.ui.library.SelectedCover
 import app.honmani.reader.ui.library.ShelfRow
 import app.honmani.reader.ui.library.SortMenuButton
 import app.honmani.reader.ui.library.StatusFilters
+import app.honmani.reader.ui.library.quietButtonColors
 import app.honmani.reader.ui.library.ToolbarSearchField
 import app.honmani.reader.ui.library.quietText
 import app.honmani.reader.ui.library.rememberCover
@@ -512,7 +513,7 @@ fun MangaShelfScreen(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             ) {
                 Box(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                     if (gone || hiddenOnly) {
@@ -545,7 +546,7 @@ fun MangaShelfScreen(
                 )
                 if (hasHistory) {
                     ActionTooltip(stringResource(Res.string.manga_history)) {
-                        FilledTonalIconButton(onClick = { history = true }) {
+                        FilledTonalIconButton(onClick = { history = true }, colors = quietButtonColors()) {
                             Icon(painterResource(Res.drawable.ic_history), contentDescription = stringResource(Res.string.manga_history))
                         }
                     }
@@ -556,6 +557,7 @@ fun MangaShelfScreen(
                             searching = true
                             filter = null
                         },
+                        colors = quietButtonColors(),
                     ) { Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search)) }
                 }
                 ActionTooltip(stringResource(Res.string.manga_add)) {
@@ -595,6 +597,8 @@ fun MangaShelfScreen(
                                 label = stringResource(Res.string.library_continue_reading),
                                 title = series.title,
                                 detail = chapter.title,
+                                // Its first page is where every chapter starts: nothing read yet.
+                                progress = if (chapter.lastPage > 0 && chapter.pageCount > 0) (chapter.lastPage + 1f) / chapter.pageCount else 0f,
                                 onOpen = { onOpenChapter(series.seriesId, chapter.canonicalChapterKey) },
                                 onDismiss = { settings.dismissContinue("${series.seriesId}/${chapter.canonicalChapterKey}") },
                             )

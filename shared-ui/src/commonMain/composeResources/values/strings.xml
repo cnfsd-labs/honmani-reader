@@ -14,7 +14,7 @@
     <string name="settings_manga_accent">Own colour for manga</string>
     <string name="settings_manga_accent_details">For the library’s Manga side and while you read manga. Books keep the accent colour.</string>
     <string name="settings_accent_icon">App icon in the accent colour</string>
-    <string name="settings_accent_icon_details">Changes when you leave the app. Some home screens put the icon in a new place then.</string>
+    <string name="settings_accent_icon_details">The colour of your books. Changes when you leave the app with no book, manga or review open. Some home screens put the icon in a new place then.</string>
     <string name="settings_accent_random">Random accent colour</string>
     <string name="settings_accent_random_details">A different named colour each time; picking one turns this off.</string>
     <string name="settings_accent_random_off">Off</string>
@@ -579,6 +579,7 @@
         <item quantity="other">%1$d hidden books · Show</item>
     </plurals>
     <string name="library_continue_reading">Continue reading</string>
+    <string name="library_continue_detail">%1$s · %2$s</string>
     <string name="library_continue_listening">Continue listening</string>
     <string name="audiobook_available">This book has an audiobook</string>
     <string name="audiobook_available_play">Play</string>

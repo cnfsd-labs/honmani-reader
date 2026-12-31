@@ -1,9 +1,11 @@
 package app.honmani.reader.ui.library
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,18 +50,20 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TooltipState
 import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +72,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -103,7 +108,6 @@ import app.honmani.reader.sharedui.resources.library_as_list
 import app.honmani.reader.sharedui.resources.library_cover_large
 import app.honmani.reader.sharedui.resources.library_cover_medium
 import app.honmani.reader.sharedui.resources.library_cover_size
-import app.honmani.reader.sharedui.resources.library_stack_again
 import app.honmani.reader.sharedui.resources.library_cover_small
 import app.honmani.reader.sharedui.resources.library_finished_left_out
 import app.honmani.reader.sharedui.resources.library_folders
@@ -114,6 +118,7 @@ import app.honmani.reader.sharedui.resources.library_search_hint
 import app.honmani.reader.sharedui.resources.library_select_all
 import app.honmani.reader.sharedui.resources.library_selected
 import app.honmani.reader.sharedui.resources.library_selection_details
+import app.honmani.reader.sharedui.resources.library_stack_again
 import app.honmani.reader.sharedui.resources.sort_added
 import app.honmani.reader.sharedui.resources.sort_author
 import app.honmani.reader.sharedui.resources.sort_best_fit
@@ -125,6 +130,7 @@ import app.honmani.reader.sharedui.resources.sort_title
 import app.honmani.reader.ui.OnKeyboardAway
 import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.ja
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -261,7 +267,8 @@ internal fun LibraryToolbar(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    // The round buttons stand 4 dp inside their touch area: both edges look alike.
+                    .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             ) {
                 // Scrolls only as a last resort (three-digit counts on the narrowest screens).
                 Box(
@@ -309,7 +316,7 @@ internal fun LibraryToolbar(
                                         contentColor = MaterialTheme.colorScheme.onPrimary,
                                     )
                                 } else {
-                                    IconButtonDefaults.filledTonalIconButtonColors()
+                                    quietButtonColors()
                                 },
                             ) {
                                 Icon(painterResource(Res.drawable.ic_folder), contentDescription = stringResource(Res.string.library_folders))
@@ -318,7 +325,7 @@ internal fun LibraryToolbar(
                     }
                     SortButton(uiState.sort, uiState.skill, onSort, uiState.hideFinished, onHideFinished, asList, onAsList, coverSize, onCoverSize, uiState.stacks, onStacks, uiState.seriesApart, onStackAllSeries)
                     ActionTooltip(stringResource(Res.string.action_search)) {
-                        FilledTonalIconButton(onClick = onStartSearch) {
+                        FilledTonalIconButton(onClick = onStartSearch, colors = quietButtonColors()) {
                             Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
                         }
                     }
@@ -449,7 +456,7 @@ internal fun <T> SortMenuButton(
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     )
                 } else {
-                    IconButtonDefaults.filledTonalIconButtonColors()
+                    quietButtonColors()
                 },
                 modifier = Modifier.semantics { if (changed) stateDescription = orderName },
             ) {
@@ -572,13 +579,19 @@ internal fun sortLabel(sort: LibrarySort): StringResource = when (sort) {
  * one again for all books). Separate chips did not fit beside the buttons on 360 dp wide
  * screens.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatusFilters(filter: ReadingStatus?, counts: Map<ReadingStatus, Int>, onFilter: (ReadingStatus?) -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
+    val scope = rememberCoroutineScope()
+    Box {
+        // As tall as the round buttons beside it (40 dp); what takes a tap is 48 dp, like theirs.
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(vertical = 4.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        )
         Row(modifier = Modifier.height(IntrinsicSize.Min)) {
             // Reversed: the filters used most (not started, reading) sit nearer the right thumb.
             ReadingStatus.entries.asReversed().forEachIndexed { index, status ->
@@ -586,28 +599,45 @@ internal fun StatusFilters(filter: ReadingStatus?, counts: Map<ReadingStatus, In
                     Box(
                         Modifier
                             .fillMaxHeight()
+                            .padding(vertical = 4.dp)
                             .width(1.dp)
                             .background(MaterialTheme.colorScheme.outlineVariant),
                     )
                 }
                 val selected = filter == status
                 val label = stringResource(statusLabel(status))
-                ActionTooltip(label) {
+                val name = rememberTooltipState()
+                val touches = remember { MutableInteractionSource() }
+                val shape = when (index) {
+                    0 -> RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50)
+                    ReadingStatus.entries.lastIndex -> RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50)
+                    else -> RectangleShape
+                }
+                ActionTooltip(label, name) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .widthIn(min = 44.dp)
                             .selectable(
                                 selected = selected,
+                                interactionSource = touches,
+                                indication = null,
                                 role = Role.Tab,
-                                onClick = { onFilter(if (selected) null else status) },
+                                onClick = {
+                                    onFilter(if (selected) null else status)
+                                    // The icons alone are hard to guess.
+                                    if (!selected) scope.launch { name.show() }
+                                },
                             )
+                            .padding(vertical = 4.dp)
+                            .heightIn(min = 40.dp)
+                            .widthIn(min = 44.dp)
+                            .clip(shape)
                             .background(
                                 if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                             )
-                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                            .indication(touches, ripple())
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                     ) {
                         Icon(
                             painter = statusIcon(status),
@@ -670,14 +700,25 @@ private fun floatingChipColors() = FilterChipDefaults.filterChipColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
 )
 
+/** The toolbar's buttons beside "Add": neutral, so that adding and "Continue reading" stand out. */
+@Composable
+internal fun quietButtonColors() = IconButtonDefaults.filledTonalIconButtonColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
 /** Shows [label] in a plain tooltip above the control on long press (and hover). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ActionTooltip(label: String, content: @Composable () -> Unit) {
+internal fun ActionTooltip(label: String, content: @Composable () -> Unit) = ActionTooltip(label, rememberTooltipState(), content)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActionTooltip(label: String, state: TooltipState, content: @Composable () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
-        state = rememberTooltipState(),
+        state = state,
         content = content,
     )
 }

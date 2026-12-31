@@ -101,6 +101,21 @@ class AppearanceSettingsTest {
     }
 
     @Test
+    fun theIconTakesTheBooksColourOrTheOneClosestToTheWallpaper() {
+        val settings = AppearanceSettings(preferences(), device())
+        settings.setAccent(Accent.SYSTEM)
+        assertEquals("off", Accent.DEFAULT, settings.iconAccent(0xFF3F7F4F))
+        settings.setAccentIcon(true)
+        assertEquals(Accent.GREEN, settings.iconAccent(0xFF3F7F4F))
+        assertEquals("a grey wallpaper", Accent.SLATE, settings.iconAccent(0xFF777777))
+        assertEquals("no colours of the system", Accent.DEFAULT, settings.iconAccent(null))
+        settings.setAccent(Accent.RED)
+        settings.setMangaAccentOn(true)
+        settings.setMangaAccent(Accent.BLUE)
+        assertEquals(Accent.RED, settings.iconAccent(0xFF3F7F4F))
+    }
+
+    @Test
     fun theRandomAccentLeavesMangasAloneAndNeverTakesIt() {
         val settings = AppearanceSettings(preferences(), device())
         settings.setMangaAccentOn(true)

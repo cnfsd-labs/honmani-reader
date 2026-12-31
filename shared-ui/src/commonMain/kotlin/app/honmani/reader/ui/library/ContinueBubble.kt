@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -28,16 +29,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.sharedui.resources.ic_listen
+import app.honmani.reader.sharedui.resources.library_continue_detail
 import app.honmani.reader.sharedui.resources.library_continue_listening
 import app.honmani.reader.sharedui.resources.library_continue_reading
 import app.honmani.reader.sharedui.resources.library_progress
@@ -57,6 +65,7 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
         cover = { Cover(book, corner = 4.dp) },
         label = stringResource(if (listening) Res.string.library_continue_listening else Res.string.library_continue_reading),
         title = book.title,
+        progress = book.progress,
         detail = stringResource(Res.string.library_progress, BookPlace.percent(book.progress).let { if (book.progress > 0f) it.coerceIn(1, 99) else it }),
         listening = listening,
         onOpen = onOpen,
@@ -70,6 +79,7 @@ internal fun ContinueBubble(
     label: String,
     title: String,
     detail: String,
+    progress: Float,
     listening: Boolean = false,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
@@ -126,24 +136,48 @@ internal fun ContinueBubble(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(start = 14.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             ) {
                 Box(modifier = Modifier.width(24.dp)) { cover() }
                 Column(modifier = Modifier.weight(1f, fill = false)) {
                     Text(
-                        text = label,
+                        text = stringResource(Res.string.library_continue_detail, label, detail),
                         style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     BookTitle(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 }
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                if (listening) Icon(painterResource(Res.drawable.ic_listen), contentDescription = null)
-                else Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                PlayRing(progress, listening)
             }
         }
+    }
+}
+
+/** What a tap does, in the full accent colour, within a ring that shows how far the book or chapter is read. */
+@Composable
+private fun PlayRing(progress: Float, listening: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(40.dp).drawBehind {
+            val stroke = 2.5.dp.toPx()
+            val topLeft = Offset(stroke / 2f, stroke / 2f)
+            val ring = Size(size.width - stroke, size.height - stroke)
+            drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = ring, style = Stroke(stroke))
+            if (progress > 0f) {
+                drawArc(
+                    accent, -90f, 360f * progress.coerceAtMost(1f), useCenter = false,
+                    topLeft = topLeft, size = ring, style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+            drawCircle(accent, radius = size.width / 2f - stroke * 2f)
+        },
+    ) {
+        val onAccent = MaterialTheme.colorScheme.onPrimary
+        if (listening) Icon(painterResource(Res.drawable.ic_listen), contentDescription = null, tint = onAccent, modifier = Modifier.size(18.dp))
+        else Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = onAccent, modifier = Modifier.size(22.dp))
     }
 }
 

@@ -3,6 +3,7 @@ package app.honmani.reader
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import app.honmani.reader.data.settings.Accent
 
 /**
@@ -22,6 +23,14 @@ object AppIcon {
         Accent.PURPLE, Accent.SYSTEM, Accent.CUSTOM -> DEFAULT
         else -> "app.honmani.reader.icon." + accent.name.lowercase().replaceFirstChar(Char::uppercase)
     }
+
+    /** The accent Android takes from the wallpaper (ARGB); null before Android 12. */
+    fun systemAccent(context: Context): Long? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getColor(android.R.color.system_accent1_500).toLong() and 0xFFFFFFFF
+        } else {
+            null
+        }
 
     /** Shows the icon of [accent]; true if it was another one. Called when the app leaves the screen: a launcher redraws, and may move the icon. */
     fun show(context: Context, accent: Accent): Boolean {
