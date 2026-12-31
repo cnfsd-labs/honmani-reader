@@ -138,7 +138,7 @@
     <string name="settings_sounds">Sounds</string>
     <string name="settings_sounds_details">Soft sounds for bookmarks, saved words, reviews, and milestones, at media volume.</string>
     <string name="settings_cover_difficulty">Difficulty on covers</string>
-    <string name="settings_cover_difficulty_details">About which JLPT level each book needs, in a corner of its cover, in colour when the book fits your skill</string>
+    <string name="settings_cover_difficulty_details">About which JLPT level each book needs, in a corner of its cover, with a glowing edge when the book fits your skill</string>
     <string name="settings_reader">Reader settings</string>
     <string name="settings_reader_details">Font, size, colours, vertical or horizontal text, page turning</string>
     <string name="settings_diagnostics_details">Prepares the reader's log and the last crash for you to share, for reporting a problem</string>

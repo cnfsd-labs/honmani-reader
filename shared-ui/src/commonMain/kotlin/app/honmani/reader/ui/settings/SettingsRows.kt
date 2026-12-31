@@ -36,7 +36,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -238,30 +242,41 @@ fun SettingsTextRow(
 /** The name of the setting a search in Settings was after: the screen opens scrolled to it. */
 internal val LocalSoughtSetting = staticCompositionLocalOf<StringResource?> { null }
 
-/** Brings the setting called [name] into sight if it is the one searched for, tinted for a moment so the eye finds it. */
+/** Brings the setting called [name] into sight if it is the one searched for, framed in the accent colour for a moment so the eye finds it. */
 @Composable
 internal fun Modifier.shownIfSought(name: StringResource?): Modifier {
     if (name == null || LocalSoughtSetting.current != name) return this
     val requester = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val tint = remember { Animatable(SOUGHT_TINT) }
+    val mark = remember { Animatable(1f) }
     val moves = LocalMotionEnabled.current
     LaunchedEffect(size != IntSize.Zero) {
         if (size == IntSize.Zero) return@LaunchedEffect
         // With room above and below, so that it stands clear of the screen's edge.
         requester.bringIntoView(Rect(0f, -2f * size.height, size.width.toFloat(), 3f * size.height))
         if (moves) {
-            tint.animateTo(0f, tween(durationMillis = 900, delayMillis = 900))
+            mark.animateTo(0f, tween(durationMillis = 700, delayMillis = SOUGHT_MS))
         } else {
-            delay(1500)
-            tint.snapTo(0f)
+            delay(SOUGHT_MS.toLong())
+            mark.snapTo(0f)
         }
     }
     val color = MaterialTheme.colorScheme.primary
     return bringIntoViewRequester(requester).onSizeChanged { size = it }.drawWithContent {
         drawContent()
-        drawRect(color, alpha = tint.value)
+        if (mark.value > 0f) {
+            val stroke = 2.dp.toPx()
+            val inset = 4.dp.toPx()
+            val topLeft = Offset(inset, inset)
+            val frame = Size(this.size.width - 2 * inset, this.size.height - 2 * inset)
+            val corner = CornerRadius(16.dp.toPx())
+            drawRoundRect(color, topLeft, frame, corner, alpha = SOUGHT_TINT * mark.value)
+            drawRoundRect(color, topLeft, frame, corner, style = Stroke(stroke), alpha = mark.value)
+        }
     }
 }
 
-private const val SOUGHT_TINT = 0.24f
+private const val SOUGHT_TINT = 0.12f
+
+/** How long the frame stays before it fades. */
+private const val SOUGHT_MS = 2_000

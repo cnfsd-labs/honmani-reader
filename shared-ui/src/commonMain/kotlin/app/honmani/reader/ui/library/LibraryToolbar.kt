@@ -330,7 +330,7 @@ internal fun LibraryToolbar(
                         }
                     }
                     ActionTooltip(stringResource(Res.string.action_add_book)) {
-                        FilledTonalIconButton(onClick = onAdd) {
+                        FilledTonalIconButton(onClick = onAdd, colors = quietButtonColors()) {
                             Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.action_add_book))
                         }
                     }
@@ -700,7 +700,7 @@ private fun floatingChipColors() = FilterChipDefaults.filterChipColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
 )
 
-/** The toolbar's buttons beside "Add": neutral, so that adding and "Continue reading" stand out. */
+/** The toolbar's buttons: neutral, so that "Continue reading" above them stands out. */
 @Composable
 internal fun quietButtonColors() = IconButtonDefaults.filledTonalIconButtonColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

@@ -561,7 +561,7 @@ fun MangaShelfScreen(
                     ) { Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search)) }
                 }
                 ActionTooltip(stringResource(Res.string.manga_add)) {
-                    FilledTonalIconButton(onClick = { adding = true }) {
+                    FilledTonalIconButton(onClick = { adding = true }, colors = quietButtonColors()) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.manga_add))
                     }
                 }
